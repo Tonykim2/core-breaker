@@ -1,0 +1,2923 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#06070d">
+<title>CORE BREAKER</title>
+<style>
+/* ──────────────────────────────────────────────────────────────
+   CORE BREAKER
+   자동 채굴 아이들 게임. 배가 혼자 제일 가까운 블록을 캐고,
+   플레이어는 "어떤 무기를 키울지"만 고른다.
+
+   원본(Auto Drill: Galaxy)과 다른 점은 하나다 — 행성이 전부
+   똑같은 동그라미가 아니다. 모양·재질·목표가 행성마다 다르고,
+   배가 「가장 가까운 블록」을 치기 때문에 모양이 그대로 난이도가 된다.
+   ────────────────────────────────────────────────────────────── */
+:root{
+  --bg:#06070d; --panel:#0c0f1a; --line:#1e2740;
+  --ink:#dce6ff; --dim:#6d7a9c; --ok:#4ef0c0; --warn:#ff5d7a;
+  --gold:#ffc552; --boom:#ff6a3d; --armor:#7d8aa8; --core:#d194ff;
+  --rock:#4a7fd4;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overscroll-behavior:none}
+body{display:flex;flex-direction:column;overflow:hidden}
+
+/* 상단: 돈과 진행도. 화면에서 제일 자주 보는 두 가지라 제일 위다. */
+#top{flex:0 0 auto;padding:6px 10px 2px;display:flex;align-items:flex-start;gap:8px}
+#topL{flex:0 0 auto;display:flex;flex-direction:column;gap:5px}
+.ico{width:34px;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel);
+  color:var(--ink);font-size:15px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  font-family:inherit;padding:0;touch-action:manipulation}
+.ico:active{background:#16203a}
+#topC{flex:1 1 auto;text-align:center;min-width:0}
+#cr{font-size:25px;font-weight:700;letter-spacing:-.5px;line-height:1.1}
+#crs{font-size:11px;color:var(--ok)}
+#frag{font-size:11px;color:var(--gold)}
+#topR{flex:0 0 auto;text-align:right;font-size:10.5px;color:var(--dim);line-height:1.45}
+#mini{width:54px;height:54px;border:1px solid var(--line);border-radius:7px;background:#04050a;display:block;margin-left:auto}
+#pname{color:var(--ink);font-size:11.5px;font-weight:700}
+#goal{color:var(--gold);font-size:10px}
+
+/* 가운데: 행성. 남는 공간을 전부 먹는다. */
+#stage{flex:1 1 auto;position:relative;min-height:120px;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* 토스트는 **격자 위에 안 뜬다.** 부르지도 않았는데 떠서 스스로 사라지는 것이 판을 가리면
+ * 「동의 없이 가린 것」이다 — 진입 카드에 건 것과 같은 조항(확정 1). 실측으로 걸렸다:
+ * 320×568에서 격자의 **19.8%**를 덮고 있었다(배는 0.3%). 그래서 `#stage` 밖으로 빼서
+ * **아래 UI 띠 위에** 띄운다. `pointer-events:none` 이라 그 아래 버튼은 그대로 눌린다. */
+#toast{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);background:rgba(8,11,20,.94);
+  border:1px solid var(--line);border-radius:9px;padding:7px 13px;font-size:12px;opacity:0;z-index:16;
+  transition:opacity .25s;pointer-events:none;max-width:88%;text-align:center;line-height:1.5}
+#toast.on{opacity:1}
+
+/* 아래: 무기. 스크롤되는 영역은 여기 하나뿐이다. */
+#bot{flex:0 0 auto;background:var(--panel);border-top:1px solid var(--line);
+  padding:7px 8px calc(6px + env(safe-area-inset-bottom))}
+#slots{display:flex;gap:5px;margin-bottom:6px}
+.slot{flex:1 1 0;height:42px;border:1px solid var(--line);border-radius:8px;background:#0a0d16;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;
+  font-size:15px;color:var(--dim);cursor:pointer;touch-action:manipulation;overflow:hidden}
+.slot.on{border-color:var(--ok);color:var(--ink);background:#0d1b1c}
+.slot.sel{box-shadow:inset 0 0 0 1px var(--ok)}
+.slot .lv{font-size:8.5px;color:var(--ok);line-height:1}
+.slot.lock{opacity:.4}
+#wlist{max-height:30vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.w{display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:9px;
+  padding:6px 7px;margin-bottom:5px;background:#0a0d16;position:relative;overflow:hidden}
+.w.aff{border-color:#2d5e52}
+/* 벤치(보유·미장착): 막지 않고 권하지만 않는다 — 차오름·반전은 거두고 가격은 남긴다. */
+.w.bench{opacity:.7;background:#070910;box-shadow:inset 0 2px 3px rgba(0,0,0,.45)}
+.wbar{position:absolute;left:0;top:0;bottom:0;background:#122a3f;width:0;z-index:0}
+.w>:not(.wbar){position:relative;z-index:1}
+.wi{flex:0 0 auto;width:28px;height:28px;border:1px solid var(--line);border-radius:6px;
+  display:flex;align-items:center;justify-content:center;font-size:14px}
+.wm{flex:1 1 auto;min-width:0}
+.wn{font-size:12px;font-weight:700;display:flex;gap:5px;align-items:center}
+.wn .tag{font-size:8.5px;color:var(--ok);border:1px solid #2d5e52;border-radius:4px;padding:0 3px}
+.wd{font-size:10px;color:var(--dim)}
+.wb{flex:0 0 auto;min-width:86px;border:1px solid var(--line);border-radius:7px;background:#101726;
+  color:var(--ink);font-size:10.5px;font-family:inherit;padding:7px 6px;cursor:pointer;line-height:1.3;
+  touch-action:manipulation;text-align:center}
+.wb:active{background:#1a2440}
+.wb.no{color:var(--warn);border-color:#43283a}
+/* 적용 중인 도색 — 금색 테두리. 「고른 것」은 「살 수 있는 것」과 다르게 보여야 한다 */
+.wb.eqp{color:var(--gold);border-color:var(--gold)}
+.wb.lk{color:var(--gold);border-color:#4a3a1c}
+#act{display:flex;gap:5px;margin-top:6px}
+.ab{flex:1 1 0;border:1px solid var(--line);border-radius:8px;background:#101726;color:var(--ink);
+  font-family:inherit;font-size:11px;padding:9px 4px;cursor:pointer;touch-action:manipulation}
+.ab:active{background:#1a2440}
+.ab.hot{border-color:var(--gold);color:var(--gold)}
+
+/* 겹쳐 뜨는 창. 설정·환생·행성목록이 전부 이걸 쓴다. */
+/* 출격 카드(진입) — 아래 28% 띠. **격자를 안 덮는다**: #bot 위에만 깔린다.
+ * 게임이 띄우고 4초 뒤 스스로 확정하므로, 격자를 가리면 동의 없이 가린 것이 된다 (style-bible 2.1).
+ * 무기 격자는 여기 안 들어간다 — 2열 격자는 타일 107px×3행=330px 이라 28% 띠(236/159/261px)에
+ * 배를 빼고도 안 들어간다(실측). 그건 「호출 시트」 몫이다. */
+/* ⚠️ 세로 예산이 빠듯하다. 320×568 에서 띠 28% = 159px 인데 기체 128 + 상성 줄 17.3 = 145.3 이라
+ * 남는 게 13.7px 뿐이다 — **패딩·간격까지 거기서 나간다.** 그래서 패딩 2px·간격 2px 로 조인다.
+ * 「출격」 버튼은 여기 없다 — 진입 카드는 **4초 자동 확정**으로 닫히고, 버튼은 호출 시트 몫이다
+ * (버튼을 넣으면 그 자체로 예산을 넘긴다). 일찍 닫고 싶으면 아무 데나 누르면 된다. */
+#card{position:fixed;left:0;right:0;bottom:0;height:28%;z-index:15;display:none;
+  box-sizing:border-box;padding:2px 10px;background:rgba(8,10,18,.96);
+  border-top:1px solid var(--line);flex-direction:column;align-items:center;gap:2px}
+#card.on{display:flex}
+#cardShip{flex:0 0 auto;display:block}
+/* 호출 시트 타일 — 2열 고정. 상성 줄은 이름 없이(이름은 윗줄) 129px 면 된다. */
+.sheet{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-bottom:8px}
+.tile{border:1px solid var(--line);border-radius:9px;padding:6px 7px;background:#0a0d16}
+/* 기체 진열 한 줄. 타는 것만 테두리로 표시한다 — 구매 가능은 가격표가 말하고,
+   둘을 다 테두리로 말하면 한 신호가 두 뜻을 지게 된다(규칙집 2.5). */
+.gl{border:1px solid transparent;border-radius:9px;padding:4px 5px}
+.gl.cur{border-color:#2d5e52;background:#0a1016}
+.gship{image-rendering:pixelated}
+.tile.eq{border-color:#4a3a1c}
+.tile.bench{opacity:.7;background:#070910}
+.th{display:flex;gap:6px;align-items:center;min-width:0}
+.ti{flex:0 0 auto;font-size:14px}
+.tn{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl{font-size:10px;color:var(--dim)}
+.ta{font-size:13.33px;line-height:1.3;white-space:nowrap}
+.ta .eq{color:var(--gold)}
+#cardAff{flex:0 0 auto;font-size:13.33px;line-height:1.3;white-space:nowrap;color:var(--ink)}
+#cardAff .eq{color:var(--gold)}
+#ov{position:fixed;inset:0;background:rgba(3,4,8,.93);z-index:20;display:none;
+  flex-direction:column;padding:14px 12px calc(14px + env(safe-area-inset-bottom))}
+#ov.on{display:flex}
+#ovh{flex:0 0 auto;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+#ovt{flex:1 1 auto;font-size:16px;font-weight:700}
+#ovb{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--panel)}
+.card h4{margin:0 0 4px;font-size:12.5px}
+.card p{margin:0 0 7px;font-size:10.5px;color:var(--dim);line-height:1.6}
+.row{display:flex;align-items:center;gap:8px}
+.row .wb{min-width:92px}
+.big{width:100%;border:1px solid var(--gold);border-radius:9px;background:#1a1407;color:var(--gold);
+  font-family:inherit;font-size:13px;font-weight:700;padding:12px;cursor:pointer;touch-action:manipulation}
+.big:active{background:#2a2110}
+.big.off{opacity:.4;border-color:var(--line);color:var(--dim);background:#0d1017}
+.pl{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;
+  padding:7px 9px;margin-bottom:5px;background:#0a0d16;cursor:pointer}
+.pl.done{border-color:#2d5e52}
+.pl.lock{opacity:.45}
+.pl canvas{flex:0 0 auto;width:38px;height:38px;border:1px solid var(--line);border-radius:5px;background:#04050a}
+.pl .m{flex:1 1 auto;min-width:0}
+.pl .n{font-size:12px;font-weight:700}
+.pl .g{font-size:9.5px;color:var(--dim);line-height:1.5}
+kbd{background:#141c30;border:1px solid var(--line);border-radius:4px;padding:1px 4px;font-size:10px}
+</style>
+</head>
+<body>
+
+<div id="top">
+  <div id="topL">
+    <button class="ico" id="bMenu" title="행성">🪐</button>
+    <button class="ico" id="bPrs" title="환생">⊕</button>
+    <button class="ico" id="bHelp" title="도움말">?</button>
+  </div>
+  <div id="topC">
+    <div id="cr">0 CR</div>
+    <div id="crs">—</div>
+    <div id="frag">0 조각</div>
+  </div>
+  <div id="topR">
+    <canvas id="mini" width="54" height="54"></canvas>
+    <div id="pname">—</div>
+    <div id="prog">0 / 0</div>
+    <div id="goal">—</div>
+  </div>
+</div>
+
+<div id="stage">
+  <canvas id="cv"></canvas>
+</div>
+<div id="toast"></div>
+
+<div id="bot">
+  <div id="slots"></div>
+  <div id="wlist"></div>
+  <div id="act">
+    <button class="ab" id="aRetry">다시</button>
+    <button class="ab" id="aNext">다음 행성</button>
+    <button class="ab" id="aShop">🔧 정비</button>
+    <button class="ab hot" id="aPrs">⊕ 환생</button>
+  </div>
+</div>
+
+<div id="card">
+  <canvas id="cardShip" width="128" height="128"></canvas>
+  <div id="cardAff"></div>
+</div>
+
+<div id="ov">
+  <div id="ovh"><div id="ovt"></div><button class="ico" id="ovx">✕</button></div>
+  <div id="ovb"></div>
+</div>
+
+<script>
+"use strict";
+/* ═══════════════════════════════════════════════════════════════
+   1. 밸런스 — 숫자는 전부 여기 모은다.
+      코드 여기저기 흩어놓으면 조정할 때마다 찾아다녀야 한다.
+   ═══════════════════════════════════════════════════════════════ */
+const BAL = {
+  // 주의: 처음 hpBase=10 / 드릴 1dps 로 두었다가 시뮬레이션에서
+  // 처음 5분간 진행률 0%, 훁득 0 이 나왔다. 아이들 게임은 쇼 30초 안에
+  // 블록이 팅기기 시작해야 한다. 그래서 여기를 크게 낮추고
+  // 성장은 행성당 증가율(hpGrow)에 맡긴다.
+  hpBase: 3,            // 1행성 일반 블록 체력
+  hpGrow: 1.42,          // 행성당 체력 배율
+  crBase: 2.0,           // 1행성 블록당 크레딧
+  crGrow: 1.34,          // 행성당 크레딧 배율
+  goldCr: 12,            // 금 블록 크레딧 배수
+  goldHp: 1.6,
+  /* 부품 조각 — 토니 승인(2026-12-14, 아트디렉터 방). 금·코어 블록에서만 떨어진다.
+   * 코어는 확정 1, 금은 확률. 환전 경로를 안 만든 건 의도다 — 크레딧과 서로 바꿀 수 있으면
+   * 「조각이 모자라면 크레딧으로 산다」가 생겨서 재화를 하나 더 둔 이유가 없어진다. */
+  fragGold: 0.05,       // 금 블록 하나당 조각이 떨어질 확률
+  fragCore: 1,          // 코어 블록은 확정 지급
+  armorHp: 9,            // 장갑 블록 체력 배수
+  coreHp: 26,
+  boomDmg: 9999,         // 폭발이 이웃에 주는 피해(사실상 즉사)
+  boomR: 1,              // 폭발 반경(체비셰프 거리)
+  costGrow: 1.088,       // 무기 강화 비용 증가율
+  dmgPow: 1.14,          // 레벨 → 피해 지수
+  laserSpread: 2.4,      // 레이저가 한 줄에 뿌리는 총 피해 배수.
+                         // 줄에 블록이 적을수록 칸당 피해가 커진다 → 성긴 격자에 강함
+  offlineRate: 0.40,     // 자리 비움 수익률. 원본은 이게 1.0 이상이라
+                         // 「끄는 게 하는 것보다 이득」이 됐다. 여기선 절대 안 그렇게 둔다.
+  offlineCapH: 2,        // 자리 비움 최대 인정 시간
+  slotsStart: 3,
+  slotsMax: 6
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   2. 무기 — 공격 "패턴"이 서로 달라야 행성 모양이 의미를 가진다.
+      전부 「가장 가까운 거 때리기」면 모양을 아무리 바꿔도 똑같다.
+   ═══════════════════════════════════════════════════════════════ */
+/* 🔑 **이름은 효과를 말해야 한다** (토니 지시 2026-12-14, 메시지 `3819`·`3820`).
+ *   「이름이 드릴인데 그냥 딱총」 — 한 칸짜리 단발을 「드릴」이라 부르는 게 거짓말이다.
+ *
+ * ⇒ **칸 하나 = 500mm.** 제원 숫자는 장식이 아니라 **`fire()`가 실제로 먹는 발자국 폭**이다
+ *   (규칙집 1.1 — 뜻 없는 숫자는 화면에 안 올린다). 이름을 고칠 땐 **`fire()`를 열어보고** 고친다:
+ *     drill   1칸 단발                → 500mm
+ *     scatter 1칸 × 3발 (±3.5칸 흩뿌림)  → 500mm 3연장
+ *     chain   1칸 × 3도약              → 500mm 3연쇄
+ *     saw     3칸(3×3), 반경 3.4칸 공전  → 1.5m 회전
+ *     mortar  3칸(3×3) 곡사            → 1.5m 곡사
+ *     laser   1칸 높이 × 가로 전열       → 500mm 관통
+ * ⚠️ **칸 「총수」로 매기지 마라** — saw·mortar가 둘 다 9칸이라 이름이 같아진다.
+ *   제원은 **한 방의 폭**이고, 가르는 건 **형식어**(단발·3연장·연쇄·회전·곡사·관통)다.
+ * 📌 `id`는 안 바꾼다 — `NOSE_MAP`·`FIRE_RATE`·저장본·검사가 전부 `id`로 묶여 있다. */
+const WEAPONS = [
+  { id:'drill',  ic:'⌖', name:'500mm 단발',  dps:3,    cost:8,
+    desc:'구경 500mm — 가장 가까운 한 칸만 뚫는다. 대신 제일 빠르다.' },
+  { id:'scatter',ic:'✴', name:'500mm 3연장', dps:7,    cost:300,
+    desc:'500mm 세 발을 주변으로 흩뿌린다. 흩어진 지형에 강하다.' },
+  { id:'chain',  ic:'⌁', name:'500mm 3연쇄', dps:18,   cost:2500,
+    desc:'500mm 한 발이 이웃으로 두 번 튄다. 빽빽할수록 강하다.' },
+  { id:'saw',    ic:'✺', name:'1.5m 회전',   dps:46,   cost:1.5e4,
+    desc:'1.5m 날이 배 주위를 돌며 닿는 것을 깎는다. 가장자리에 강하다.' },
+  { id:'mortar', ic:'◎', name:'1.5m 곡사',   dps:120,  cost:9e4,
+    desc:'1.5m 포구를 가장 빽빽한 곳에 꽂는다. 폭발 광맥에 최고다.' },
+  { id:'laser',  ic:'═', name:'500mm 관통',  dps:320,  cost:7e5,
+    desc:'500mm 줄기가 가로 한 줄을 끝까지 관통한다. 성긴 격자에 강하다.' }
+];
+const WBY = {}; WEAPONS.forEach((w,i)=>{ WBY[w.id]=w; w.tier=i; });
+
+/* ═══════════════════════════════════════════════════════════════
+   3. 행성 — 이 게임의 전부.
+
+   원본은 행성 50개가 전부 같은 동그라미이고 체력 숫자만 커진다.
+   여기서는 세 가지를 행성마다 손으로 정한다:
+     shape    모양. 배가 「제일 가까운 블록」을 치므로 모양이 곧 속도다.
+     veins    폭발 광맥. 한 방이 수십 칸을 날리는 쾌감은 전부 여기서 나온다.
+     goal     클리어 조건. 원본은 영원히 "다 캐라" 하나뿐이라 엑셀이 됐다.
+
+   aff(affinity)는 그 모양에 잘 듣는 무기다. 이게 있어야 낡은 무기가
+   계속 쓸모 있고, 「무기 고르기」가 「행성 읽기」가 된다.
+   ═══════════════════════════════════════════════════════════════ */
+const PLANETS = [
+  { n:'토석 I',    sub:'둥글고 평범하다. 몸풀기.',
+    cols:26, rows:26, shape:'disc', goal:{t:'clear'},
+    veins:0, gold:2, armor:0, aff:{} },
+
+  { n:'토석 II',   sub:'폭발 광맥이 묻혀 있다.',
+    cols:31, rows:31, shape:'disc', goal:{t:'clear'},
+    veins:3, gold:3, armor:0, aff:{mortar:2.2} },
+
+  { n:'고리 성단', sub:'속이 비었다. 배가 테두리를 돈다.',
+    cols:40, rows:40, shape:'ring', goal:{t:'clear'},
+    veins:2, gold:4, armor:0, aff:{saw:2.4} },
+
+  { n:'파편대',    sub:'조각으로 흩어졌다. 이동에 시간을 다 쓴다.',
+    cols:42, rows:46, shape:'islands', goal:{t:'clear'},
+    veins:3, gold:5, armor:0, aff:{scatter:2.6} },
+
+  { n:'봉인된 핵', sub:'장갑 껍질 안에 코어가 있다. 코어만 깨면 끝.',
+    cols:40, rows:40, shape:'disc', goal:{t:'core'},
+    veins:2, gold:3, armor:'core', aff:{mortar:1.8, chain:1.6} },
+
+  { n:'격자 광구', sub:'구멍이 숭숭하다. 한 줄로 꿰면 쓸려나간다.',
+    cols:44, rows:44, shape:'lattice', goal:{t:'clear'},
+    veins:4, gold:4, armor:0, aff:{laser:3.0} },
+
+  { n:'모래시계',  sub:'허리가 잘록하다. 위아래가 따로 논다.',
+    cols:40, rows:52, shape:'hourglass', goal:{t:'clear'},
+    veins:4, gold:5, armor:'band', aff:{laser:2.0, saw:1.6} },
+
+  { n:'초승 지대', sub:'제한 시간 90초. 70%만 캐면 통과.',
+    cols:44, rows:44, shape:'crescent', goal:{t:'timed', sec:90, pct:0.70},
+    veins:5, gold:6, armor:0, aff:{saw:2.2, chain:1.8} },
+
+  { n:'나선 광맥', sub:'광맥이 안쪽으로 말려 들어간다.',
+    cols:46, rows:46, shape:'spiral', goal:{t:'clear'},
+    veins:6, gold:6, armor:0, aff:{chain:2.4} },
+
+  { n:'화약고',    sub:'연쇄 18칸을 한 번 터뜨리면 통과.',
+    cols:44, rows:44, shape:'disc', goal:{t:'chain', n:18},
+    veins:10, gold:4, armor:0, aff:{mortar:3.0} },
+
+  { n:'이중 장갑', sub:'겉이 단단하다. 뚫고 들어가야 한다.',
+    cols:44, rows:48, shape:'disc', goal:{t:'clear'},
+    veins:5, gold:7, armor:'shell', aff:{chain:2.0, mortar:1.8} },
+
+  { n:'심층 코어', sub:'장갑 + 코어. 제한 시간 120초.',
+    cols:46, rows:50, shape:'blob', goal:{t:'core', sec:120},
+    veins:6, gold:8, armor:'core', aff:{mortar:2.4, laser:1.8} }
+];
+
+/* 13번째부터는 위 12개를 섞어서 끝없이 만든다.
+   아이들 게임은 끝이 없어야 하지만, 손으로 만든 앞쪽이 가르치는 역할을 한다. */
+const SHAPES = ['disc','ring','islands','lattice','hourglass','crescent','spiral','blob'];
+const ARMORS = [0,0,'shell','band','core'];
+const GOALS  = [{t:'clear'},{t:'clear'},{t:'clear'},{t:'core'},
+                {t:'timed',sec:100,pct:0.72},{t:'chain',n:22}];
+const defCache = {};
+function planetDef(i){
+  if(i < PLANETS.length) return PLANETS[i];
+  if(defCache[i]) return defCache[i];
+  // 주의: 처음엔 (i*7)%8 같은 나눔셈으로 모양을 고랐다.
+  // 그러면 주기가 맞아떨어지는 행성들이 통째로 똑같아진다
+  // (41·81·201행성이 전부 동일한 바이트었다). 비난한 대상인
+  // 「엑셀 시트」를 제가 바로 재현한 샘이라 해싱 시드로 바꿨다.
+  const r = rngOf(((i*2654435761)>>>0) ^ 0x9e3779b9);
+  for(let k=0;k<6;k++) r();                       // 초기 상태 흐림 빼기
+  const sh = SHAPES[Math.floor(r()*SHAPES.length)];
+  const g  = GOALS[Math.floor(r()*GOALS.length)];
+  const base = Math.min(58, 36 + Math.floor(i*0.55));
+  const d = {
+    n:'섹터 '+(i+1), sub:'심우주. 무엇이 나올지 모른다.',
+    cols: base + Math.floor(r()*9) - 4,
+    rows: base + Math.floor(r()*13) - 4,
+    shape:sh, goal:g,
+    veins:2+Math.floor(r()*9), gold:3+Math.floor(r()*7),
+    armor:ARMORS[Math.floor(r()*ARMORS.length)],
+    aff:{ [WEAPONS[Math.floor(r()*WEAPONS.length)].id]: 1.6+Math.round(r()*14)/10 }
+  };
+  defCache[i]=d;
+  return d;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   4. 결정적 난수 — 같은 행성은 몇 번을 다시 와도 똑같아야 한다.
+      Math.random 을 쓰면 「아까 그 금맥」이 사라져서 공략이 불가능해진다.
+   ═══════════════════════════════════════════════════════════════ */
+function rngOf(seed){
+  let s = seed>>>0 || 1;
+  return function(){
+    s ^= s<<13; s>>>=0; s ^= s>>17; s ^= s<<5; s>>>=0;
+    return s/4294967296;
+  };
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   구역(zone) — 행성 번호대로 세 세계가 갈린다
+   사양: art/drafts/world-fx-motion-20261215.md 1절 · 경계 근거: docs/skills-zones.md 1절
+   ═══════════════════════════════════════════════════════════════ */
+/* 🔑 **저장본에 안 넣는다.** 행성 번호에서 계산한다 — 쓰기 경로를 만들면 저장본과 화면이 어긋날 수 있고,
+ *   어긋나면 「지금 어느 세계인가」를 두 곳이 서로 다르게 말한다. 읽기 전용 파생값으로 둔다(아디 사양 1절).
+ * 🔑 **경계를 지어내지 않았다.** 구역 0→1 은 `PLANETS` 가 손으로 끝나고 `planetDef()` 절차생성이 시작되는
+ *   **이미 코드에 있던 경계**(행성 13)다. 구역 2·3 경계는 `pace.cjs` 가 60분에서 멈춰 **실측이 아니다** —
+ *   구역 1과 같은 폭(7개)으로 잡은 **추정**이고, `docs/skills-zones.md` 6절에 그렇게 적혀 있다.
+ * ⚠️ 아트 쪽 요구는 하나뿐이다: **한 구역이 최소 20~30분**. 그보다 짧으면 문법을 익히기 전에 바뀌어
+ *   세 세계가 「스킨 돌려막기」로 읽힌다. 경계를 당길 땐 `pace.cjs` 로 다시 재고 당긴다.
+ * ⚠️ `P.idx` 는 **0부터**다(행성 1 = idx 0). 아래 경계는 전부 idx 기준이라 사람이 부르는 번호보다 1 작다. */
+const ZONE_AT = [12, 19, 26];            // idx 경계: 0~11=구역0 · 12~18=1 · 19~25=2 · 26~=3 (= 행성 13·20·27)
+function zoneOf(idx){
+  const i = (typeof idx === 'number' && idx >= 0) ? idx : 0;
+  let z = 0;
+  for(const b of ZONE_AT) if(i >= b) z++;
+  return z;
+}
+/* 지금 구역. `P` 가 아직 없으면 0 — 부팅 중에도 안 터진다. */
+let W = 0;
+function zoneSync(){ W = P ? zoneOf(P.idx) : 0; return W; }
+
+/* ═══════════════════════════════════════════════════════════════
+   5. 행성 만들기 — 정의 → 실제 격자
+   ═══════════════════════════════════════════════════════════════ */
+const EMPTY=0, ROCK=1, GOLD=2, BOOM=3, ARMOR=4, CORE=5;
+
+/* 블록 색 — 자리마다 다른 악기다. 값을 하나로 맞추면 셋 중 하나가 망가진다 (TG-08 판정, 2026-12-14).
+ *   board : 격자. 알파에 **체력이 같이 실려** 있어 쉬는 칸은 어둡게 깔린다 → 바탕이라 가장 어두워야 한다
+ *   burst : 깨지는 순간의 파편·획득 팝업. 알파가 체력을 안 쓰므로 **종류를 알리는 자리는 여기다**
+ *   map   : 미니맵·행성 썸네일. 지도라서 물러나야 한다
+ * 보드 휘도 사다리(성한 상태 f=1): 금 0.618 > 코어 0.420 > 폭발 0.319 > 장갑 0.254 > 일반 0.214 — 단조.
+ * ⚠️ 코어는 #c77dff(0.3403)에서 올렸다 — 폭발 0.3190 과 6.7% 밖에 안 벌어져 작은 칸에서 붙어 보였다.
+ *    색상 274.2·채도 100 은 그대로 두고 HSL 명도만 74.5 → 79.0.
+ * ⚠️ 여기 적힌 값을 복사해 다른 곳에 박지 말 것. 자리가 늘면 `PAL` 에 열을 더한다 — 전에 네 곳에
+ *    hex 가 직접 박혀 있어서 한 곳만 고치면 조용히 어긋났다. */
+const PAL={
+  gold :{board:'255,197,82',  burst:'#ffc552', map:'#ffc552', a:f=>0.35+0.65*f},
+  rock :{board:'74,127,212',  burst:'#8ab6ff', map:'#3b6bb5', a:f=>0.30+0.70*f},
+  core :{board:'209,148,255', burst:'#d194ff', map:'#d194ff', a:f=>0.40+0.60*f},
+  boom :{board:'255,106,61',  burst:'#ff6a3d', map:'#ff6a3d', a:f=>0.42+0.58*f},
+  armor:{board:'125,138,168', burst:'#7d8aa8', map:'#7d8aa8', a:f=>0.34+0.66*f}
+};
+const palOf = t => t===GOLD?PAL.gold : t===BOOM?PAL.boom : t===ARMOR?PAL.armor : t===CORE?PAL.core : PAL.rock;
+
+/* ⚠️ 아래 기체 스프라이트 블록을 여기 둔 이유: 최초 `go()` 가 스크립트 끝에서 불리고,
+ * 그 안의 `cardMaybe()` 가 **저장된 판에서는 카드를 띄울 수 있다** → `drawShipSprite` 가 init 중에 불린다.
+ * 아래쪽에 두면 TDZ 로 **페이지가 통째로 죽는다** (2026-12-14 실측: 저장본이 있는 두 번째 로드에서
+ * `Cannot access 'SHIP_MAP' before initialization`). 테스트가 잡았다 — 사람이면 흰 화면을 봤다. */
+
+/* ─────────────────────────────────────────────────────────────
+ * 기체 스프라이트 — MK-I 부위 지도 20×20 (TG-08 `art/drafts/mk1-partmap.txt`, 2026-12-14)
+ * 위가 앞이다. 격자 위에서는 **안 쓴다** — 1.7칸(17px)이면 1px 획이 뭉개져서
+ * 「6종 구별」이 목표가 아니고 「앞이 어디인지」만 필요하다(실측). 진입 카드 96pt(128px)에서 쓴다.
+ * 색: `art/style-bible.md` 색표. 전부 휘도 상한 0.5253 아래이고 블록 색상과 30° 이상 떨어져 있다
+ * (배는 마젠타 305~321°, 블록에 마젠타가 없어서 배가 블록으로 안 읽힌다. 캐노피만 청록 170°).
+ * ───────────────────────────────────────────────────────────── */
+const SHIP_MAP = [
+  '....................',
+  '....................',
+  '.........dd.........',
+  '........dddd........',
+  '........dddd........',
+  '.......ffccff.......',
+  '......ffccccff......',
+  '......ffccccff......',
+  '......fffoofff......',
+  '......fffoofff......',
+  '......ffffffff......',
+  '......ffffffff......',
+  '.......ffffff.......',
+  '.......ffffff.......',
+  '........ffff........',
+  '........tttt........',
+  '........tttt........',
+  '.........tt.........',
+  '....................',
+  '....................'
+];
+const SHIP_PAL = { f:'#c94bbd', fh:'#ef7ae0', c:'#0bcaaa', d:'#e05ccd', t:'#ff8ad6', fl:'#94388b' };
+/* 캐노피 도색 — **선택 품목**이다. 단계가 아니라 **보유/적용**이라 상점 UI가 따로 있다.
+ * 색표 출처: `art/drafts/canopy-paints.md` (TG-08 `ws:0a811e6`) — **3색 채택, 박하 `#0dd173` 탈락**
+ * (선체 위에서 야광과 「초록」과 「초록」이라 뭐를 사든 보는 쪽엔 같은 배다). **후보 목록이 아니라 파는 목록이다.**
+ * 🔑 기본색은 **상품이 아니다** — 항상 가지고 있고 언제든 되돌릴 수 있다. 돈 낸 걸 못 되돌리면 구매가 부담이 된다.
+ * ⚠️ 색상대는 **70°~187° 한 토막뿐**이다(블록 다섯과 선체 마젠타에서 각각 30° 제외).
+ *   ⇒ 빨강·파랑·보라 캐노피는 **색이 모자라서가 아니라 블록과 부딪쳐서** 못 한다. 다음에 묻거든 이 줄을 보여준다. */
+const PAINT_DEF  = '#0bcaaa';            // 기본 청록. `SHIP_PAL.c` 와 같은 값이다
+const PAINT_COST = 20;                   // 하나당 정가 — 프레임 20과 같아서 「무엇을 살까」만 고민한다
+const PAINTS = [
+  { k:'lime',  n:'라임', hex:'#95c60d', d:'띄의 노란 끝. 금 블록과 36° 떨어져 있다.' },
+  { k:'glow',  n:'야광', hex:'#1dd117', d:'띄의 한가운데. 선체 마젠타의 정반대다.' },
+  { k:'frost', n:'서리', hex:'#b6c2bc', d:'채도를 거의 뻐 흐린 색. 유채색들과 「색이 있나 없나」로 갈린다.' }
+];
+function paintDef(k){ return PAINTS.find(p => p.k === k) || null; }
+function paintOwned(k){ return !!(S.paints && S.paints[k]); }
+/* 칠할 색 — 보유한 걸 적용했을 때만 바뀜다. 보유를 잃는 경로는 없지만
+ * **저장본이 손상돼도 기본색으로 떨어지게** 두 번 묻는다 — 흰 화면보다 청록 캐노피가 나으다. */
+function canopyColor(){ const p = paintDef(S.paint); return (p && paintOwned(p.k)) ? p.hex : PAINT_DEF; }
+
+/* `frame` 재질 **2종** — 「평면 / 금속」 (TG-08 `ws:b6a1519`로 3종 → 2종 확정).
+ * 🔑 **3종이 2종이 된 이유는 세기가 아니라 축이다.** 무광↔유광은 **하이라이트 유무** 하나로 갈리는데
+ *   실렌더에서 **한 벌만 보면 안 읽혔다** — 나란히서만 갈리는 차이는 안 갈리는 것이다.
+ *   금속이 갈린 건 **밝은 데와 어두운 데가 같이 생겨 입체가 되기 때문**이라 **종류가 다른 차이**다.
+ *   ⇒ **안 갈리는 축을 키우지 말고 갈리는 축만 남긴다.**
+ * ⚠️ **나중에 늘릴 땐 「어두운 띠」로** — 위치(아래/옆)나 두께. **하이라이트를 더 밝게·넓게 하는 쪽은 안 쓴다.**
+ * ⚠️ 옛 저장본의 `matte`·`gloss`는 **키에 없어서 되돌림값(=평면)으로 떨어진다** — 의도된 것이다.
+ * 가르는 축은 **색이 아니라 색조 개수**다 (TG-08 `ws:73be932`).
+ * 작은 칸에서 색상은 안 읽히고 **명도 단계는 읽힌다** — 블록 색 때 쓴 그 근거 그대로다.
+ *   평면 2단: 본체 + 위 모서리 1px
+ *   금속 3단: 본체 + 위 모서리 + **아래 1px 띠** ← 어두운 데가 같이 있어야 금속으로 읽힌다
+ * ⚠️ 기본값은 **유광**이다. 공개본이 이미 위 모서리 한 줄을 그리고 있어서, 기본을 무광으로 내리면
+ *    **지금 보이는 것이 밋밋해지는데 파츠를 아직 살 수 없어 되돌릴 방법이 없다.** 기본 선택은 표시
+ *    판정이라 TG-08이 뒤집으면 한 줄이다.
+ * ⚠️ 색조 개수는 **필요조건이지 충분조건이 아니다** — 실제로 갈리는지는 축소해 봐야 안다(TG-08). */
+const FRAME_MAT = { flat:{hi:true,lo:false}, metal:{hi:true,lo:true} };
+/* ⚠️ 되돌아가는 값은 **리터럴**이다. 전엔 `|| FRAME_MAT.gloss` 였는데, 재질 종류를 줄이면서
+ * `gloss` 키를 지우면 **기본값도 같이 사라져** `mat.hi` 에서 터진다 — 새 저장본(`parts:{}`)과
+ * 옛 저장본(`frame:'gloss'`) 둘 다. 그리고 이건 `drawShipSprite` → init 경로라
+ * **저장본이 있으면 흰 화면**이 된다(앞서 `SHIP_MAP` TDZ 때 겪은 그 자리).
+ * ⇒ **키 집합이 바뀌어도 안 터지게** 리터럴로 둔다. 종류를 줄일 땐 이 줄을 안 건드려도 된다. */
+const FRAME_FALLBACK = { hi:true, lo:false };   // = 평면. 공개본이 지금 그리고 있는 모습
+/* 파츠는 **단계(0~3)**를 들고, 재질은 그 단계에서 **파생된다** (2026-12-14, 상점 구현).
+ * 전엔 `S.parts.frame` 에 재질 키(`'flat'`)를 직접 넣을 작정이었는데, TG-08이 가격을 **부위마다 20/40/80**으로
+ * 정하면서 부위 하나가 **3단**을 가지게 됐다 ⇒ 한 칸에 재질 이름과 단계를 둘 다 담을 수 없다.
+ * ⚠️ **숫자가 들어오면 `FRAME_MAT[1]` 은 `undefined`** — 리터럴 폴백이 그걸 막아서 터지는 않았고
+ *   대신 **무엇을 사든 평면**으로 읽혔다. 그래서 읽는 쪽을 단계로 바꾼다.
+ * 🔸 **되돌리기 쉬운 표시 판정이라 추천안으로 갔다**: 1단 = 평면 / 2~3단 = 금속. TG-08이 뒤집으면 아래 한 줄이다. */
+const PART_MAX = 3;
+function partTier(k){ const v = S.parts && S.parts[k]; return (typeof v === 'number' && v > 0) ? Math.min(PART_MAX, v) : 0; }
+/* 🔴 **정가 20조각.** 20/40/80 ×2 사다리는 **집이 없어졌다** (TG-08 `ws:77931d1`) —
+ * 그 사다리는 「부위마다 1~3단」을 전제했는데, 품목을 정리하고 나니 **단계를 가진 부위가 하나도 없다**
+ * (프레임은 한 단계, 나머지는 다른 축). 다음 품목인 도색도 **선택**이라 색 하나당 같은 값이다.
+ * ⇒ 사다리가 다시 생기면 여기서 부활시킨다 — **안 쓰는 일반화를 남겨두지 않는다.** */
+function partCost(k){ return 20; }
+function frameMat(){ return partTier('frame') >= 1 ? FRAME_MAT.metal : FRAME_FALLBACK; }
+/* 부위 9개와 **어느 등급이 그리는가**. 상점은 이 구분을 그대로 쓴다 — 새 게이트를 만들지 않는다(TG-08).
+ * 🔴 **`art` 가 켜진 부위만 판다** (TG-08 검수 `59e0803`, 2026-12-14). 등급(`g`)으로만 거르면
+ *   **「안 보이는 물건을 판다」가 「단계」 축에서 그대로 되살아난다** — 실측으로 `S.parts` 를 읽는 곳은
+ *   `partTier()` 하나고 그게 먹이는 건 `frameMat()` 하나뿐이라, **드릴·캐노피·코어·추진기는 몇 단을
+ *   올려도 화면이 안 바뀐다.** 게이트를 부위 축에서 하나 막았더니 같은 고장이 단계 축으로 나왔다.
+ *   ⇒ 비트맵이 들어오는 순서대로 이 칸을 켜면 상점이 그만큼 늘어난다. **여기 말고 다른 데서 정하지 않는다.**
+ * 🔴 **`max` 는 「그림이 갈리는 단계 수」다 — 가격표가 아니라 그림이 정한다.**
+ *   프레임은 **모습이 둘**(평면 / 금속)이니 **살 것은 하나**다. 모습 N개 = 단계 N-1개 — 기본값도 한 모습을 쓰고 있기 때문이다.
+ *   ⚠️ 첫 판에는 `>=2` 에서 금속이라 **3단이 2단과 같은 그림**이었고(TG-08 검수 `59e0803`),
+ *     2단으로 줄이고 다시 찍었더니 **기본과 1단도 같은 그림**이었다(실측 `tmp/shop-ship/320-frame{0,1}.png`,
+ *     둘 다 `{hi:true,lo:false}`) — **첫 20조각이 헛돈이었다.** 같은 고장이 한 칸 아래에 또 있었던 것.
+ *   ⇒ 금속을 **1단으로 당기고 `max:1`**. 파는 건 20조각 하나고, 그 하나는 **반드시 보인다.**
+ *   가격 사다리 20/40/80 은 그대로다 — 모습이 셋 이상인 부위가 들어오면 `partCost()` 가 그대로 쓴다.
+ *   ⚠️ 되돌리기 쉬운 표시 판정이라 **추천안으로 진행했다.** 되돌리려면 `frameMat()` 의 `>=1` 과 `max:1` 두 자리다.
+ * 🔴 **`axis` — 이 부위를 무엇이 정하는가. 상점은 `'tier'` 만 판다** (TG-08 품목 교정 `ws:3902f5d`, 2026-12-14 밤).
+ *   `art`(그림이 있나)만으로는 부족했다 — 비트맵이 나중에 생기면 누군가 `art:true` 를 켜고,
+ *   그때 **팔면 안 되는 이유**는 어디에도 안 써 있었다. 이유를 **표에 같이 박는다.**
+ *   - `'tier'`   조각으로 올리는 사다리. **상점 품목은 이것뿐.**
+ *   - `'weapon'` **장착 무기가 정한다**(노즈). 조각으로 또 사면 코 하나를 두 축이 다투다 — `noseOf()` 참조.
+ *   - `'grade'`  **등급(`S.grade`)이 정한다.** 단계를 엹으면 한 자리가 두 가지를 말한다 — 「코어만 등급을 말한다」를 상점이 깨는 꼴이 된다.
+ *   - `'color'`  **선택(도색)이라 사다리가 아니다.** 상점 모양이 달라서 따로 정한다(보류).
+ *   - `'excluded'` **상점에서 뻐다.** 그림은 있는데 **사도 보이지 않아서** 뻐 것 — 아래 `frame` 주석 참조.
+ *   - `'undecided'` **축을 아직 안 정했다.** 「등급이 붙여 주는 것」인지 「사는 것」인지를 **비트맵 전에 각각 정한다**(TG-08).
+ *     모르는 걸 `'tier'` 로 두면 **안 정한 걸 정한 것처럼** 써 두는 것이다 — 상점은 어차피 `'tier'` 만 판다.
+ *   ⚠️ **`thruster` 는 판정 대기라 `'grade'` 로 둔다.** TG-08 교정은 「`thruster` 1~3단(화염 길이) — 유일한 사다리」였는데,
+ *     그쪽 사양과 규칙집이 **정반대로** 말한다: `art/style-bible.md` 4.3 「화염 길이는 **등급 표현 전용**」 ·
+ *     `art/drafts/parts-mk1-rest-brief.md` 4절 「길이는 **등급 표현 전용**. MK-I `0.3s`·MK-II `0.45s`·MK-III `0.6s`」 · 「화염은 **항상 켜진 등급 배지**」.
+ *     ⇒ 조각으로 화염을 사면 **길이가 등급과 구매 둘을 말한다** — **`core` 를 뺀 것과 같은 이유**가 한 칸 옆에서 또 생긴다.
+ *     규칙집과 부딪히는 건 **멋대로 안 어기고 TG-08 판정을 받는다**(워크스페이스 규칙).
+ *     ✅ **판정 내려왔다 (2026-12-14 밤, `ws:28b132f`): 빼라.** 그쪽도 같은 결론에 도달했다 — 그래서 이 칸은 `'grade'` 로 굳었다.
+ * 🔑 **남는 사다리는 `frame` 하나다.** 다섯 부위가 전부 이미 다른 걸 말하고 있었다 — 코=무기 · 코어=등급 · 화염=등급 · 캐노피=색.
+ *   ⇒ **조각으로 사는 것은 「아무것도 말하지 않는 것」이어야 한다**(TG-08 판정) — 게임 상태를 말하는 자리를 돈으로 사면 **그 자리가 거짓말을 한다.**
+ *   ⇒ 자유로운 축은 **재질과 색** 둘뿐이다. 도색(`canopy`)은 **색표·품목 수가 나온 뒤에** 가격을 정한다 — 그전까지 상점은 **프레임 한 줄**로 둔다. */
+const PARTS = [
+  { k:'drill',    n:'드릴',   g:1, axis:'weapon', art:false, d:'끝단의 착암 날. 장착한 무기가 코를 정한다.' },
+  { k:'canopy',   n:'캐노피', g:1, axis:'color',  art:false, d:'조종석 덮개. 도색은 사다리가 아니라 선택이다.' },
+  { k:'core',     n:'코어',   g:1, axis:'grade',  art:false, d:'등급을 말하는 발광체.' },
+  /* 🔴 **상점에서 뻐다 — 토니 판정 (2026-12-15 01:10, 메시지 `3918` 「향후에 제외하는 스펙으로」).**
+   * 경위: 토니가 20조각을 내고 샰는데 **아무것도 안 바꾸었다**(`3910`). 재봤고 맞다 — `node test/frame-visible.cjs`:
+   *   진열 56px **2.20%** · 정비화면 200px **2.00%** · 진입카드 128px **2.11%** 만 바뀜다.
+   *   바뀜 건 `#c94bbd → #94388b` **800px**(200px 기준)이고, 자리는 **선체 아래 모서리 한 줄(지도 8칸)** 가 전부다.
+   * 🔑 **등급 MK-I/II/III 사고와 같은 병이다 — 그쪽도 2.0% 였다.**
+   *   두 번 다 「색조 개수가 늘었나」로는 통과하고 사람 눈에는 안 보였다. ⇒ **재는 기준이 유일한 방부제다**(위 검사).
+   *   게다가 바뀜는 방향이 **어두워지는 쪽**이라 어두운 배경과 붙어 **외곽선이 깎여 보인다** — 「입체」가 아니라 「조금 작아짐」에 가깝다.
+   * ⚠️ **`art:true` 를 거짓으로 내리지 않았다** — 그림은 실제로 있다(`FRAME_MAT.metal`). 안 팔는 이유는 「그림이 없다」가 아니라
+   *   「그림이 안 보인다」다. 표에 거짓을 적으면 다음 사람이 비트맵을 다시 그리려 든다.
+   * ⚠️ **그리는 경로는 안 지웠다**(`FRAME_MAT` · `frameMat()`). 이미 산 저장본(`parts.frame:1`)은 **금속 그대로 유지된다** — 산 걸 빼앗지 않는다.
+   * ↩️ **되돌리는 법**: 아디가 보이는 금속 표현을 주면 `axis` 를 `'tier'` 로 되돌리면 끝이다. 주문서:
+   *   `art/orders/2026-12-15-core-breaker-프레임-금속재질.md`
+   * 🔴 **여파: 조각으로 살 수 있는 것이 도색 3색(60조각)만 남는다.** 사다리 품목은 0개다. */
+  { k:'frame',    n:'프레임', g:1, axis:'excluded', art:true, max:1, d:'본체 재질. 사도 화면이 2% 밖에 안 바꾸어 상점에서 뻐다.' },
+  { k:'thruster', n:'추진기', g:1, axis:'grade',  art:false, d:'뒤쪽 분사구. 화염 길이는 등급을 말한다.' },
+  { k:'wing',     n:'날개',   g:2, axis:'undecided', art:false, d:'양옥 지지면.' },
+  { k:'trim',     n:'트림',   g:2, axis:'undecided', art:false, d:'외장 띄.' },
+  { k:'claw',     n:'집게',   g:3, axis:'undecided', art:false, d:'전방 집게팔.' },
+  /* 고리는 **등급3 코어 표현의 일부**다(TG-08 확정 `ws:3587c13`, 사양 2절 표). 등급이 주는 것이지 조각으로 사는 게 아니다. */
+  { k:'ring',     n:'고리',   g:3, axis:'grade',     art:false, d:'등급3 코어 표현의 일부. 지금은 그려지는 게 없다 — 두르는 표현을 버렸고 등급3은 면적으로 말한다.' }
+];
+function partDef(k){ return PARTS.find(p => p.k === k) || null; }
+function partSellable(p){ return !!p && p.axis === 'tier' && !!p.art; }   // 두 조건을 한 자리에 모으면 두 게이트가 못 갈라진다
+function partMax(k){ const p = partDef(k); return Math.min(PART_MAX, (p && p.max) || PART_MAX); }
+/* 기체 등급 3단 — ⊕ 가격은 내가 정했다(`memory/tasks/게임제작.md` 「⊕ 가격」 절).
+ * MK-III ⊕600은 슬롯 전체(549) **바로 위** — 가격으로 순서를 만든다. */
+const GRADES = [
+  { g:1, n:'MK-I 드릴러',   cost:0,   d:'드릴 · 캐노피 · 코어 · 프레임 · 추진기' },
+  { g:2, n:'MK-II 인터셉터', cost:150, d:'날개와 트림이 붙는다' },
+  { g:3, n:'MK-III 크랩',    cost:600, d:'집게와 고리가 붙는다' }
+];
+function gradeDef(g){ return GRADES[Math.max(0, Math.min(GRADES.length-1, (g||1)-1))]; }
+
+/* 노즈 6종 — `art/drafts/drill-noses.txt` (**앞 5행**, `ws:c96d574`). **장착 중 가장 높은 티어 하나**만 그린다.
+ * 🔑 **티어로 고르는 이유는 「노즈가 무엇을 말하나」다** (TG-08 판정, 2026-12-14):
+ *    노즈는 **「무엇을 쓰고 있나」(정체)**를 말하지 **「얼마나 센가」(크기)**를 말하지 않는다.
+ *    티어는 **해금 단계**라 되돌아가지 않고, 레벨은 **크기**라 오르내린다.
+ *    ⇒ `wDmg`(레벨 반영)로 고르면 노즈가 **사실상 피해 게이지**가 되는데 **눈금이 6개뿐**이다 —
+ *      6칸짜리로 557 대 474를 말하려는 건 **없는 해상도를 광고하는 것**이다.
+ * ⚠️ 부수 효과(원인 아님): 레벨로 고르면 드릴 Lv98(557) > 회전톱 Lv8(474) 구간에서
+ *    노즈가 **20칸 → 12칸**으로 작아진다. 「키웠더니 작아진다」는 플레이어가 보기엔
+ *    **「샀더니 작아진다」와 같은 그림**이다 — 원인이 달라도 **화면이 거짓말하는 건 같다.** */
+const NOSE_MAP = {
+  drill:  ['....................', '....................', '.........dd.........', '.........dd.........', '........dddd........'],
+  scatter:['....................', '....................', '......d..dd..d......', '......d..dd..d......', '.........dd.........'],
+  chain:  ['....................', '....................', '.......dd..dd.......', '.......dd..dd.......', '........dddd........'],
+  saw:    ['....................', '....................', '........dddd........', '.......dddddd.......', '........dddd........'],
+  mortar: ['....................', '........d..d........', '........d..d........', '.......dddddd.......', '.......dddddd.......'],
+  laser:  ['........dddd........', '........dddd........', '........dddd........', '........dddd........', '........dddd........']
+};
+/* 코어만 등급을 말한다 — 「레벨별」이 아니라 `S.grade` 3단이다(배에는 레벨이 없다).
+ * 🔴 **색 사다리 폐기 → 면적 사다리** (TG-08 판정 `ws:77931d1`, 2026-12-14 밤).
+ *   전엔 `['#ff5df0','#ff86f4','#ff9cf5']` 로 **색만** 바꿨는데, 그쪽 실측에서 **등급이 오를수록 코어가 흐려졌다**
+ *   — 채도가 빠지고 명도만 올라 **상위 등급이 빛바랜 것처럼** 읽혔다.
+ *   근거: 휘도 상한 0.5253 이 이미 걸려 **밝기로는 사다리를 못 만든다.** 면적은 상한과 무관하다.
+ * ⇒ **색은 등급1의 선명한 마젠타 하나로 고정**하고, 등급은 **칸 수**로 말한다. */
+const CORE_COLOR = '#ff5df0';
+function coreGlow(){ return CORE_COLOR; }
+/* 등급이 오르면 코어가 **꼬리 쪽으로** 자란다. 지도 칸 좌표 — 바꾸려면 **이 표 한 곳.**
+ * 🔑 **왜 위쪽이 아니라 아래쪽인가**: 코어 둘레 12칸은 실측으로 **캐노피 4 + 프레임 8** 이다
+ *   (y=7 줄이 `cccc`). 위로 키우면 **등급 신호가 캐노피를 깎는데**, 캐노피는 도색(선택) 자리라 **다른 걸 말하는 자리**다.
+ *   아래(y=10,11)는 전부 프레임이라 안 부딪친다. 꾸미기 축을 건드리지 않는 방향이 아래쪽 하나뿐이었다.
+ * 🔑 **모양은 「둘레를 무는 링」이다** (TG-08 정정 2026-12-14 밤 — 사양 2절 표가 원래 그렇게 쓰여 있었다):
+ *   `MK-I 단색 점` / `MK-II 단색 + 1px 외곽 하이라이트` / `MK-III 2×2 + 발광링이 둘레를 문다`.
+ *   ⇒ 좌우로 먼저 벌어지고(MK-II) 아래까지 둘러진다(MK-III) — **4 → 8 → 12칸.**
+ * 🔴 **단, 링을 위까지 닫지 않는다 — 위쪽 4칸이 캐노피다**(실측: 둘레 12칸 = 캐노피 4 + 프레임 8, y=7 줄이 `cccc`).
+ *   닫으려면 **등급 신호가 캐노피 10칸 중 4칸(40%)을 먹는다** — 캐노피는 도색(선택) 자리라 **다른 걸 말하는 자리**고,
+ *   「한 자리는 한 가지만 말한다」는 TG-08 원칙 그대로다. ⇒ **링은 위가 트인 「U」 모양**으로 둔다(추천안 진행).
+ *   완전한 링을 원하면 **캐노피를 40% 깎겠다는 판정**이 먼저 필요하고, 그때는 아래 표에 y=7 네 칸을 더하면 된다.
+ * 🔑 **바닥은 2× 2 — 「단색 점」을 1칸으로 읽지 않는다** (그쪽 문서가 근거):
+ *   사양 2절 「코어는 지도상 2×2다(처음 2칸이던 걸 고쳤다). 그보다 작게 두면 서명 부위가 제일 작아진다」.
+ *   1칸로 내리면 **지금 공개본보다 작아진다** — 「샀는데 작아졌다」는 노즈에서 이미 막은 모양이다. 증분도 좌우 대칭이라 **짝수**다.
+ * 🔴 **링 모양을 실제로 넣어 찍어봤고 — 링으로 안 읽힌다. 되돌렸다** (2026-12-14 밤, TG-05 실측).
+ *   좌우(8칸) → 아래까지(12칸)로 두르게 해봤는데, **둘레 칸이 안과 같은 색**이라 링이 아니라
+ *   **캐노피 아래 큰 마젠타 덩어리**로 보인다(샷 `tmp/shop-ship-ring/ring-g{2,3}.png`).
+ *   🔑 **링은 안팎이 다른 톤일 때만 링이다.** 「색은 하나로 고정」과 「둘레를 무는 링」은
+ *   **1px 격자에서 동시에 성립하지 않는다** — 둘 다 TG-08 판정인데 서로 부딪힌다.
+ *   ⇒ 링으로 가려면 **둘레용 톤 하나**가 필요하다(코어는 `#ff5df0` 그대로 두고 둘레만 다른 톤이면
+ *     「등급이 오를수록 흐려진다」는 원래 문제는 안 생긴다 — 바래는 건 코어가 아니라 후광이다).
+ *     색을 새로 내는 건 TG-08 몫이라 **판정 대기**로 두고, 그때까지 아래 꼬리 쪽 성장으로 간다.
+ * 📌 **좌표는 TG-08 사양 2절 표다**(`ws:23e9be1`) — 두르지 않고 **아래·좌우로만** 키운다:
+ *   `MK-I  row 8~9 · col 9~10` (지금 그대로) / `MK-II row 8~9 · col 8~11` / `MK-III row 8~10 · col 8~11`.
+ *   ⇒ 모양이 매 단계 바뀐다: **작은 심 → 선체 폭을 채우는 띠 → 윗선체를 채우는 발광 블록.**
+ *   ✅ **세 단계 전부 캐노피 10칸을 한 칸도 안 깎는다**(그쪽이 세서 확인, 내 단언도 같이 검사한다).
+ *   ⚠️ MK-III에서 **col 9~10의 프레임 하이라이트가 한 칸 아래로 밀린다**(`topF` 10 → 11). 보고했고 받아들여졌다.
+ */
+const CORE_GROW = [
+  [],                                                           // MK-I  : 지도의 2×2 — 4칸
+  [[8,8],[11,8],[8,9],[11,9]],                                  // MK-II : 좌우로 한 칸씩 — 8칸
+  [[8,8],[11,8],[8,9],[11,9],[8,10],[9,10],[10,10],[11,10]]     // MK-III: 아래 한 줄 더 — 12칸
+];
+function coreGrow(){ return CORE_GROW[Math.max(0, Math.min(2, (S.grade||1)-1))]; }
+function coreCells(){ return 4 + coreGrow().length; }   // 칸 수는 위 표가 정한다 — 여기 숫자를 다시 적지 않는다(한 번 어긋났다). 지도의 2×2 가 바닥
+
+/* 🔴 등급 실루엣 — **비어 있는 자리다. 비트맵이 들어오면 여기만 채운다.** (2026-12-15, 토니 지적 `3887`)
+ * 문제: 토니가 진열에서 「마크 1·2·3이 겉보기 똑같고 색도 같다」고 했고 **재보니 맞다.**
+ *   등급이 바꾸는 건 코어 면적 4→8→12칸뿐이고, 그건 진열 캔버스(56px/20칸 = 한 칸 2.8px)에서
+ *   **바뀜 화소가 캔버스의 2.0%** 다. 색은 `SHIP_PAL` 한 벌뿐이라 **정말 같은 색**이다.
+ * 🔑 **색으로 가르지 않는다** — 규칙집 6색 제한·휘도 상한 0.5253 에 걸리고, **캐노피 도색이 이미 색 축을 쓴다**
+ *   (한 자리가 두 가지를 말하게 된다). ⇒ **실루엣**으로 가른다. `GRADES` 설명이 이미 그렇게 쓰여 있다:
+ *   **MK-II 는 날개·트림, MK-III 는 집게·고리.** 「등급이 무엇을 붙이나」는 정해져 있고 **비트맵만 없다.**
+ * 📌 모양은 내가 정하지 않는다 — 주문서 `art/orders/2026-12-15-core-breaker-등급-실루엣.md` 로 아디에게 넘겼다.
+ *
+ * 칸 형식: `[x, y, 색키]`. 색키는 `SHIP_PAL` 의 키(`f` 선체 · `fh` 밝은 모서리 · `fl` 어두운 띠 · `c` 캐노피 ·
+ *   `d` 드릴 · `t` 분사)이고 `'o'` 는 코어다. 좌표는 `SHIP_MAP` 과 같은 20×20, 위가 앞이다.
+ * ⚠️ **선체 바깥(`.`)에 찍을 수 있다** — 그게 핵심이다. 실루엣이 갈리려면 외곽선이 달라져야 하고,
+ *   안쪽만 칠하면 코어 면적 때와 같은 「측정기에서만 통과하는」 변화가 된다.
+ * ⚠️ 여기 찍은 칸은 **프레임 하이라이트(`topF`/`botF`)를 안 받는다** — 그건 `SHIP_MAP` 의 열만 센다.
+ *   밝은 모서리가 필요하면 그 칸을 `'fh'` 로 직접 적는다.
+ * ⚠️ 노즈(앞 5행)가 **위에 덮는다.** 0~4행에 실루엣을 넣으면 무기 그림과 다툰다.
+ * ⚠️ 좌우 대칭은 **직접 적는다** — `symY` 는 벡터 폴리곤용이고 이 표는 지도 좌표다.
+ * ✅ 지금은 세 칸 다 비어 있어서 **그리는 결과가 공개본과 한 화소도 다르지 않다.** */
+/* ✅ **채워졌다 — 아디 비트맵 도착** (2026-12-15 01:21, `art/assets/core-breaker/ship-grade-frame-maps-20261215.md`).
+ * 칸 수: MK-I 90 · MK-II 126 · MK-III 154. 날개는 **옆으로**, 집게는 **앞으로** — 셋 다 「커진다」로 몰리면 폭과 같은 축이라 등급이 안 갈린다.
+ * 내가 따로 재서 확인한다: `node test/grade-visible.cjs` — 받은 숫자를 옮겨 적지 않는다. */
+const GRADE_ART = [
+  [],   // MK-I  드릴러  : 기본 실루엣 그대로 (추가 0칸)
+  [     // MK-II 인터셉터: 날개 26 + 트림 10 = 36칸, 전부 선체 바깥
+    [5,10,'f'],[14,10,'f'],[4,11,'f'],[5,11,'f'],[14,11,'f'],[15,11,'f'],
+    [3,12,'f'],[4,12,'f'],[5,12,'f'],[6,12,'f'],[13,12,'f'],[14,12,'f'],[15,12,'f'],[16,12,'f'],
+    [2,13,'f'],[3,13,'f'],[4,13,'f'],[15,13,'f'],[16,13,'f'],[17,13,'f'],
+    [1,14,'f'],[2,14,'f'],[17,14,'f'],[18,14,'f'],[1,15,'f'],[18,15,'f'],
+    [5,9,'fh'],[14,9,'fh'],[4,10,'fh'],[15,10,'fh'],[3,11,'fh'],[16,11,'fh'],[2,12,'fh'],[17,12,'fh'],[1,13,'fh'],[18,13,'fh']
+  ],
+  [     // MK-III 크랩   : MK-II 전부 + 집게 28 + 고리 18 = 80칸(누적)
+        // ⚠️ MK-II 의 (6,12)·(13,12) 두 칸은 고리가 덮어 `'f'` → `'t'` 로 바뀜다 — 그래서 날개가 24칸이다.
+    [5,10,'f'],[14,10,'f'],[4,11,'f'],[5,11,'f'],[14,11,'f'],[15,11,'f'],
+    [3,12,'f'],[4,12,'f'],[5,12,'f'],[14,12,'f'],[15,12,'f'],[16,12,'f'],
+    [2,13,'f'],[3,13,'f'],[4,13,'f'],[15,13,'f'],[16,13,'f'],[17,13,'f'],
+    [1,14,'f'],[2,14,'f'],[17,14,'f'],[18,14,'f'],[1,15,'f'],[18,15,'f'],
+    [5,9,'fh'],[14,9,'fh'],[4,10,'fh'],[15,10,'fh'],[3,11,'fh'],[16,11,'fh'],[2,12,'fh'],[17,12,'fh'],[1,13,'fh'],[18,13,'fh'],
+    [1,5,'fh'],[2,5,'fh'],[17,5,'fh'],[18,5,'fh'],
+    [1,6,'f'],[2,6,'f'],[4,6,'fh'],[15,6,'fh'],[17,6,'f'],[18,6,'f'],
+    [1,7,'f'],[2,7,'f'],[3,7,'fh'],[4,7,'f'],[5,7,'fh'],[14,7,'fh'],[15,7,'f'],[16,7,'fh'],[17,7,'f'],[18,7,'f'],
+    [2,8,'f'],[3,8,'f'],[4,8,'f'],[5,8,'f'],[14,8,'f'],[15,8,'f'],[16,8,'f'],[17,8,'f'],
+    [6,7,'t'],[13,7,'t'],[6,8,'t'],[13,8,'t'],[6,9,'t'],[13,9,'t'],[6,10,'t'],[13,10,'t'],[6,11,'t'],[13,11,'t'],
+    [6,12,'t'],[7,12,'t'],[8,12,'t'],[9,12,'t'],[10,12,'t'],[11,12,'t'],[12,12,'t'],[13,12,'t']
+  ]
+];
+function gradeArt(){ return GRADE_ART[Math.max(0, Math.min(GRADE_ART.length-1, (S.grade||1)-1))]; }
+function gradeArtCells(){ return gradeArt().length; }   // 검사가 「등급이 실제로 붙인 칸 수」를 셀 때 쓴다
+
+/* ─── 보드 위 MK-I 드릴러 (TG-08 경유 Fable 사양, 2026-12-14) ──────────────────────
+ * 전에는 마젠타 삼각 와이어프레임이었고 **커서로 읽혔다.** 토니 지시로 교체.
+ * ⚠️ **픽셀 지도가 아니라 벡터다.** 20×20 `SHIP_MAP`을 줄이면 s=5에서 지도 1px이
+ *   화면 1px 밑으로 떨어져 뭉개진다 — 배는 임의 각도로 계속 돌고 길이가 8.5~27px로 3배 변한다.
+ * ⚠️ 좌표는 **`s` 배수**다. 고정 px를 박지 않는다 — 2px는 cell 14에서 8%, cell 3에서 40%다.
+ * **+X가 앞**이다(기존 `ctx.rotate(ship.a)` 그대로). 원점은 **길이 중앙**(−0.85~+0.85) —
+ *   사격선과 톱날 고리가 원점 기준이라 거기 맞춘다. 앞끝이 예전보다 0.15s 덜 나간다.
+ * 단계는 규칙집 2.1-b 칸 단계표와 **같은 경계**다: cell≥10 전부 / 6~9 분사색 + 목 띠 + 홈 한 줄 / ≤5 외곽만.
+ * 팔레트는 진입 카드 20×20과 **같은 값**이다 — 두 자리가 다른 기체로 보이면 실패다.
+ * 📌 사양은 코어 색을 등급1 값으로 고정하라고 했고, 지금은 **`coreGlow()` 자체가 상수**다 —
+ *   등급은 색이 아니라 **면적**으로 말한다(`CORE_GROW`). 둘이 같은 소리라 보드와 카드가 안 갈라진다.
+ *   지금은 등급 1이라 값이 같고, 「코어만 등급을 말한다」가 카드와 보드에서 갈라지지 않는다. */
+const symY = up => up.concat(up.slice().reverse().map(q => [q[0], -q[1]]));
+/* 🔴 2026-12-14 실루엣 재작업 — 토니 폰에서 **「립스틱 한 조각」**으로 읽혔다.
+ *   원인은 색이 아니라 **외곽선**이다: 선체가 코끝까지 한 번에 좁아지는 탄환이었고(어깨가 없다),
+ *   코끝이 뭉툭했고(반폭 0.10s), 꼬리가 선체보다 좁은 **곧은 막대**였다 = 통 + 심.
+ *   ⇒ 세 군데를 외곽선에서 가른다. 색은 하나도 안 늘렸다(3.4 — 여섯 색이 꽉 찼다).
+ *     ① **어깨**: 선체는 x=0.30에서 반폭 0.40으로 끝나고 드릴은 반폭 0.25에서 시작한다 — 0.15s 단차.
+ *     ② **드릴**: 길이의 1/3, 끝이 뾰족하다(반폭 0.03s). 홈 두 줄 + 목 띠가 「돌아가는 날」로 읽힌다.
+ *     ③ **노즐**: 종 모양으로 **벌어지고**(0.19 → 0.29s) 그 뒤로 분사가 **좁아진다**. 막대는 손잡이다.
+ *        ⚠️ 첫 판은 벌어진 삼각 하나였고 **물고기 꼬리**로 읽혔다 — 벌어진 채 끝나면 지느러미다.
+ *        종(어두운 톤)과 분사(밝은 톤)를 갈라 「벌어졌다 좁아지는」 두 마디로 만들었다. 분사는 진입 카드 꼬리와 같은 모양이다.
+ *   길이 1.7s(−0.85~+0.85)·폭 1.1s 는 **그대로**다 — 가려지는 칸 수(3.3, `ship-occlusion.cjs`)가 안 움직인다.
+ *   ⚠️ 날개·포드를 달지 않았다. 그건 MK-II 가 여는 부위(`wing`)라 MK-I 이 먼저 쓰면 등급 신호를 훔친다. */
+const BOARD_TAIL = symY([[-0.85,0.09],[-0.68,0.21]]);
+const BOARD_BELL = symY([[-0.72,0.29],[-0.56,0.19]]);
+const BOARD_BODY = symY([[-0.58,0.50],[-0.53,0.55],[-0.16,0.55],[0.12,0.40],[0.30,0.40],[0.30,0.25],[0.42,0.20]]);
+const BOARD_NOSE = symY([[0.34,0.25],[0.85,0.03]]);
+const BOARD_NECK = symY([[0.28,0.31],[0.36,0.31]]);
+const BOARD_CAN  = symY([[-0.10,0.27],[0.16,0.21]]);
+const BOARD_CORE = symY([[-0.40,0.12],[-0.20,0.12]]);
+/* 드릴 홈 — 원뿔 위의 가로 띠. 원뿔 반폭을 그대로 따라가야 외곽선 밖으로 안 샌다. */
+const noseHalf = x => 0.25 + (x-0.34)/(0.85-0.34)*(0.03-0.25);
+const noseBand = (x, w) => symY([[x, noseHalf(x)],[x+w, noseHalf(x+w)]]);
+function shipPoly(g, s, p, col){
+  g.fillStyle = col; g.beginPath();
+  p.forEach((q,i) => i ? g.lineTo(q[0]*s, q[1]*s) : g.moveTo(q[0]*s, q[1]*s));
+  g.closePath(); g.fill();
+}
+
+/* 지도를 상자 크기에 맞춰 찍는다. 프레임 위쪽 모서리 한 줄만 하이라이트 — 빛은 위에서 온다. */
+/* 장착 중 티어가 가장 높은 무기. 아무것도 없으면 드릴. */
+function noseOf(){
+  let best = 'drill', bt = -1;
+  for(const id of S.slots){
+    if(!id || !NOSE_MAP[id]) continue;
+    const t = WBY[id] ? WBY[id].tier : -1;
+    if(t > bt){ bt = t; best = id; }
+  }
+  return best;
+}
+function drawShipSprite(g, box){
+  const n = SHIP_MAP.length, px = box / n;
+  const nose = NOSE_MAP[noseOf()] || NOSE_MAP.drill;
+  g.imageSmoothingEnabled = false;
+  const mat = frameMat();
+  const topF = [], botF = [];            // 열마다 제일 위·아래의 프레임 픽셀
+  for(let x=0;x<n;x++){ topF[x] = -1; botF[x] = -1;
+    for(let y=0;y<n;y++) if(SHIP_MAP[y][x]==='f'){ topF[x]=y; break; }
+    for(let y=n-1;y>=0;y--) if(SHIP_MAP[y][x]==='f'){ botF[x]=y; break; } }
+  const grow = coreGrow();
+  const grown = (x,y) => { for(const q of grow) if(q[0]===x && q[1]===y) return true; return false; };
+  /* 등급 실루엣 — `GRADE_ART` 가 비어 있으면 아무것도 바꾸지 않는다(공개본과 화소 동일).
+   * 선체 바깥(`.`) 칸까지 칠할 수 있어야 외곽선이 갈린다 — 아래 루프의 `'.'` 건너뛰기보다 먼저 본다. */
+  const gart = gradeArt();
+  const gartAt = (x,y) => { for(const q of gart) if(q[0]===x && q[1]===y) return q[2]; return null; };
+  const isCore = (x,y) => (y>=0 && y<n && x>=0 && x<n) && (SHIP_MAP[y][x]==='o' || grown(x,y));
+  /* 코어 바깥선 한 칸을 **프레임 어두운 톤**으로 두른다 (TG-08 판정 `ws:28b132f` 후속, 2026-12-14 밤).
+   * 🔑 **필요했던 건 새 색이 아니라 경계다.** 내가 「둘레용 톤 하나를 달라」고 넘겼는데 그쪽 실측이 더 정확했다:
+   *   코어 `#ff5df0`(L=0.354) ↔ 바로 옆 동체 `#c94bbd`(L=0.211) ⇒ **대비 1.55:1**, 게다가 **같은 색상**이라
+   *   명도 차만 남고 그 차가 작으면 **면적을 키워도 키운 만큼 안 보인다.** 캐노피는 1.9:1인데도 읽히는데 **색상이 달라서**다.
+   * ⇒ 규칙집 6색을 **안 늘리고** 대비만 올린다 — `SHIP_PAL.fl` 은 재질 어두운 띄가 이미 쓰는 색이다.
+   * ⚠️ **프레임 칸에만 그린다.** 캐노피 쪽(위)은 이미 색상으로 갈려서 경계가 필요 없고,
+   *   거기에 그리면 **등급 신호가 도색 자리를 깎는다** — 면적 사다리를 아래로만 키운 것과 같은 이유다. */
+  const isEdge = (x,y) => {
+    if(SHIP_MAP[y][x] !== 'f' || isCore(x,y)) return false;
+    for(let dy=-1; dy<=1; dy++) for(let dx=-1; dx<=1; dx++){
+      if(!dx && !dy) continue;
+      if(isCore(x+dx, y+dy)) return true;
+    }
+    return false;
+  };
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+    /* 앞 5행은 노즈가 선체를 덮는다 — 무기마다 그림이 달라지는 자리다.
+     * ⚠️ 7행 판은 박격포·레이저가 **캐노피 10칸 중 6칸**을 먹었다. 5행으로 다시 찍어 겹침 0이 됐다
+     * (`nose-fit.cjs` 6/6). 행수를 다시 늘리려면 그 도구를 먼저 돌려라. */
+    /* 등급이 올린 코어 칸은 프레임을 **덮어쓴다** — 면적 사다리(`CORE_GROW`). 노즈보다는 아래에 둔다. */
+    const ch = (y < nose.length && nose[y][x] === 'd') ? 'd'
+             : grown(x,y) ? 'o'
+             : (gartAt(x,y) || SHIP_MAP[y][x]);
+    if(ch==='.') continue;
+    g.fillStyle = ch==='o' ? coreGlow()
+                : isEdge(x,y) ? SHIP_PAL.fl
+                : (ch==='f' && mat.hi && y===topF[x]) ? SHIP_PAL.fh
+                : (ch==='f' && mat.lo && y===botF[x]) ? SHIP_PAL.fl
+                : ch==='c' ? canopyColor()
+                : SHIP_PAL[ch];
+    g.fillRect(Math.round(x*px), Math.round(y*px), Math.ceil(px), Math.ceil(px));
+  }
+}
+
+
+function buildPlanet(idx){
+  const d = planetDef(idx);
+  const C = d.cols, R = d.rows;
+  const rnd = rngOf(1337 + idx*7919);
+  const type = new Uint8Array(C*R);
+  const cx=(C-1)/2, cy=(R-1)/2;
+  const rad = Math.min(C,R)/2 - 1;
+
+  /* ── 모양. 배가 가장 가까운 블록을 치므로, 이 함수 하나가 체감 속도를 정한다. ── */
+  const inside = (x,y)=>{
+    const dx=x-cx, dy=y-cy, dist=Math.hypot(dx,dy);
+    const ang=Math.atan2(dy,dx);
+    switch(d.shape){
+      case 'disc':   return dist <= rad*(0.92 + 0.08*Math.sin(ang*5));
+      case 'ring':   return dist <= rad && dist >= rad*0.52;
+      case 'crescent': {
+        const inMain = dist <= rad;
+        const bx=cx+rad*0.46, by=cy-rad*0.16;
+        const inBite = Math.hypot(x-bx,y-by) <= rad*0.80;
+        return inMain && !inBite;
+      }
+      case 'islands': {
+        // 섬 7개. 떨어져 있을수록 배가 이동에 시간을 쓴다.
+        for(let k=0;k<7;k++){
+          const a=k/7*Math.PI*2+0.4, rr=rad*(k%2?0.78:0.44);
+          const ix=cx+Math.cos(a)*rr, iy=cy+Math.sin(a)*rr;
+          if(Math.hypot(x-ix,y-iy) <= rad*0.235) return true;
+        }
+        return Math.hypot(dx,dy) <= rad*0.17;
+      }
+      case 'lattice': {
+        if(dist > rad) return false;
+        return !((x%5===2 && y%3!==0) || (y%5===2 && x%3!==0));
+      }
+      case 'hourglass': {
+        const t = Math.abs(dy)/(R/2);
+        const w = rad*(0.26 + 0.80*t*t);
+        return Math.abs(dx) <= w && Math.abs(dy) <= R/2-1;
+      }
+      case 'spiral': {
+        if(dist > rad || dist < 2) return false;
+        const turns = 3.2;
+        const phase = (ang/(Math.PI*2) + dist/rad*turns);
+        return (phase - Math.floor(phase)) < 0.56;
+      }
+      case 'blob': {
+        const wob = 1 + 0.22*Math.sin(ang*3+1.1) + 0.14*Math.sin(ang*7-0.4);
+        return dist <= rad*0.92*wob;
+      }
+    }
+    return dist <= rad;
+  };
+
+  for(let y=0;y<R;y++) for(let x=0;x<C;x++)
+    if(inside(x,y)) type[y*C+x]=ROCK;
+
+  const at=(x,y)=> (x<0||y<0||x>=C||y>=R) ? EMPTY : type[y*C+x];
+  const set=(x,y,v)=>{ if(x>=0&&y>=0&&x<C&&y<R && type[y*C+x]!==EMPTY) type[y*C+x]=v; };
+
+  /* ── 장갑. 「어디를 못 파게 할 것인가」가 곧 「어디로 파게 할 것인가」다. ── */
+  if(d.armor==='shell'){
+    const cp = type.slice();
+    for(let y=0;y<R;y++) for(let x=0;x<C;x++){
+      if(cp[y*C+x]===EMPTY) continue;
+      let edge=false;
+      for(let j=-2;j<=2&&!edge;j++) for(let i=-2;i<=2;i++){
+        const xx=x+i, yy=y+j;
+        if(xx<0||yy<0||xx>=C||yy>=R||cp[yy*C+xx]===EMPTY){ edge=true; break; }
+      }
+      if(edge) type[y*C+x]=ARMOR;
+    }
+  } else if(d.armor==='band'){
+    for(let y=0;y<R;y++) if(y%7===3) for(let x=0;x<C;x++) set(x,y,ARMOR);
+  } else if(d.armor==='core'){
+    const cxr=Math.round(cx), cyr=Math.round(cy);
+    for(let y=0;y<R;y++) for(let x=0;x<C;x++){
+      const dd=Math.hypot(x-cxr,y-cyr);
+      if(dd<=2.2) set(x,y,CORE);
+      else if(dd<=4.6) set(x,y,ARMOR);
+    }
+    // 코어가 모양 밖으로 깎여나간 경우 한 칸은 반드시 심는다.
+    let has=false; for(let i=0;i<type.length;i++) if(type[i]===CORE){has=true;break;}
+    if(!has) type[cyr*C+cxr]=CORE;
+  }
+
+  /* ── 폭발 광맥. 무작위로 흩뿌리면 "가끔 터지네"로 끝난다.
+       줄로 이어 놔야 한 방이 수십 칸을 날린다. 쾌감은 전부 여기서 나온다. ── */
+  const cells=[];
+  for(let i=0;i<type.length;i++) if(type[i]===ROCK) cells.push(i);
+  for(let v=0; v<d.veins && cells.length; v++){
+    let p = cells[Math.floor(rnd()*cells.length)];
+    let x = p%C, y = (p-x)/C;
+    let a = rnd()*Math.PI*2;
+    const len = 12 + Math.floor(rnd()*16);
+    for(let s=0;s<len;s++){
+      a += (rnd()-0.5)*0.9;
+      x += Math.cos(a); y += Math.sin(a);
+      const xi=Math.round(x), yi=Math.round(y);
+      if(xi<0||yi<0||xi>=C||yi>=R) break;
+      if(at(xi,yi)===ROCK) type[yi*C+xi]=BOOM;
+    }
+  }
+
+  /* ── 금맥. 장갑 안에 넣으면 금고가 되고, 바깥에 두면 미끼가 된다. ── */
+  for(let g=0; g<d.gold && cells.length; g++){
+    const p = cells[Math.floor(rnd()*cells.length)];
+    const gx=p%C, gy=(p-gx)/C, gr=1+Math.floor(rnd()*2);
+    for(let j=-gr;j<=gr;j++) for(let i=-gr;i<=gr;i++)
+      if(Math.hypot(i,j)<=gr && at(gx+i,gy+j)===ROCK) type[(gy+j)*C+(gx+i)]=GOLD;
+  }
+
+  /* ── 체력. 행성이 깊어질수록 커지는 유일한 숫자. ── */
+  const mul = Math.pow(BAL.hpGrow, idx);
+  const base = BAL.hpBase*mul;
+  const hp = new Float32Array(C*R);
+  let total=0;
+  for(let i=0;i<type.length;i++){
+    const t=type[i]; if(t===EMPTY) continue;
+    hp[i] = t===GOLD ? base*BAL.goldHp
+          : t===ARMOR? base*BAL.armorHp
+          : t===CORE ? base*BAL.coreHp
+          : t===BOOM ? base*0.55
+          : base;
+    total++;
+  }
+  /* `seized` = **이번 판에 깬 칸의 옛 종류**. 깨진 칸은 `type` 이 EMPTY 로 덮여서 무엇이었는지가 사라진다.
+   * 스킬 3 「일괄 결재」(구역 3)가 승리 뒤 **금·코어·장갑이었던 자리**만 골라 거둬가므로 그 자리가 필요하다.
+   * ⚠️ **저장본에 안 들어간다** — `06-save.js` 는 `S` 만 저장하고 격자는 복귀 때 `go()` 가 새로 만든다(실측).
+   *    판 안에서만 사는 값이라 넣을 필요가 없다. 넣으면 저장본만 커지고 두 곳이 어긋날 자리가 생긴다. */
+  return { def:d, cols:C, rows:R, type, hp, hp0:hp.slice(), seized:new Uint8Array(C*R), total, left:total, idx };
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   6. 저장 상태
+   ═══════════════════════════════════════════════════════════════ */
+const SKEY='cb_save_v1';
+const DEF = {
+  cr:0, planet:0, best:0, runBest:0,
+  lv:{drill:1}, own:['drill'],
+  slots:['drill',null,null],
+  pp:0, perk:{slot:0,dmg:0,cr:0,off:0},
+  runs:0, cleared:{}, t:0,
+  /* 기체 등급과 꾸미기 파츠 — 환생해도 안 날아간다.
+   * `doPrestige()` 의 리셋 목록에 **안 넣었기 때문에** 자동으로 살아남는다. 살리는 코드를 따로 쓰지 않는다.
+   * ⚠️ `load()` 는 얕은 병합이라 `parts` **안쪽** 새 부위 키에는 기본값이 안 생긴다.
+   *    읽을 땐 항상 `partTier(k)` 를 통한다 — 없는 키는 0단이다. 중첩 기본값을 믿지 않는다.
+   *    값은 **단계 숫자(1~3)**다 — 재질 이름을 넣지 않는다(위 `frameMat` 주석).
+   * 부위 키 9개(등급과 무관하게 전부 존재, 등급은 「어느 키를 그리나」만 제한):
+   *   drill canopy core frame thruster (MK-I) · wing trim (MK-II) · claw ring (MK-III) */
+  grade:1, parts:{},
+  /* 도색 — `paints` 는 **보유**(키마다 1), `paint` 는 **적용 중인 하나**(null 이면 기본색).
+   * 둘을 가른 이유: 선택 품목은 **산 걸 잃지 않고 바꿔 끼운다.** 한 칸에 합치면 바꾸는 순간 앞걸 버리게 된다.
+   * 등급·파츠와 같이 **환생에서 살아남는다**(`doPrestige()` 리셋 목록에 안 넣었다). */
+  paints:{}, paint:null,
+  /* 등급이 올라 새로 열린 부위를 「새로 열림」으로 **한 번** 보여주고 끔는다. 토스트가 아니라
+   * **정비 화면을 열었을 때** 보이면 된다(TG-08 ④) — 획득은 누적, 개방은 상태다. */
+  seen:{},
+  /* 부품 조각 보유량. 위 둘과 같은 이유로 환생에서 살아남는다.
+   * `load()` 의 얕은 병합은 **맨 위 키에는** 기본값을 준다 — 조각이 없던 옛 저장본도 0으로 시작한다.
+   * (기본값이 안 생기는 건 `parts` 처럼 **안쪽** 키다.) */
+  frag:0
+};
+let S = load();
+function load(){
+  try{
+    const raw=localStorage.getItem(SKEY);
+    if(!raw) return JSON.parse(JSON.stringify(DEF));
+    const o=JSON.parse(raw);
+    return Object.assign(JSON.parse(JSON.stringify(DEF)), o);
+  }catch(e){ return JSON.parse(JSON.stringify(DEF)); }
+}
+let saveT=0;
+function save(){
+  S.t=Date.now();
+  try{ localStorage.setItem(SKEY, JSON.stringify(S)); }catch(e){}
+}
+
+/* 영구 강화 효과 */
+const perkDmg = ()=> 1 + S.perk.dmg*0.22;
+const perkCr  = ()=> 1 + S.perk.cr*0.30;
+const slotCount = ()=> Math.min(BAL.slotsMax, BAL.slotsStart + S.perk.slot);
+const offlineH  = ()=> BAL.offlineCapH + S.perk.off*0.5;
+
+/* 무기 수치 */
+function wDmg(id){
+  const w=WBY[id], lv=S.lv[id]||0;
+  if(!lv) return 0;
+  return w.dps * Math.pow(lv, BAL.dmgPow) * perkDmg();
+}
+function wCost(id){
+  const w=WBY[id], lv=S.lv[id]||0;
+  return Math.ceil(w.cost * Math.pow(BAL.costGrow, lv));
+}
+function wUnlockCost(id){ return WBY[id].cost; }
+function affOf(id){ const a=P && P.def.aff; return (a && a[id]) || 1; }
+
+/* ═══════════════════════════════════════════════════════════════
+   7. 숫자 표기 — 1.23M 처럼. 자릿수 세게 만들면 안 된다.
+   ═══════════════════════════════════════════════════════════════ */
+const UNITS=['','K','M','B','T','aa','ab','ac','ad','ae','af','ag'];
+function fmt(v){
+  if(!isFinite(v)) return '∞';
+  if(v<0) return '-'+fmt(-v);
+  if(v<1000) return (v<10 && v%1) ? v.toFixed(1) : Math.floor(v).toString();
+  let u=0; while(v>=1000 && u<UNITS.length-1){ v/=1000; u++; }
+  return (v<10?v.toFixed(2):v<100?v.toFixed(1):Math.floor(v))+UNITS[u];
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   8. 화면
+   ═══════════════════════════════════════════════════════════════ */
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const mini=document.getElementById('mini'), mctx=mini.getContext('2d');
+const stage=document.getElementById('stage');
+let VW=0, VH=0, DPR=1, cell=8, ox=0, oy=0;
+let layer=null, lctx=null;   // 블록만 그려두는 뒷판. 매 프레임 3천 칸을 다시 그리면 폰이 죽는다.
+let dirty=[];                // 이번 프레임에 바뀐 칸만 다시 칠한다.
+let dseen=new Uint32Array(0), dtick=0;   // 프레임 안 중복 거르기 — `draw()` 가 쓴다
+
+let P=null;        // 현재 행성
+let ship={x:0,y:0,vx:0,vy:0,a:0};
+let shots=[], parts=[], pops=[];
+let sawA=0, sawBite=0;   // sawBite>0 = 톱날이 방금 블록을 물었다(초). `fire('saw')` 가 켜고 `step()` 이 깎는다
+let runCR=0, goalTimer=0, bestChain=0, lastChain=0;
+let cleared=false, failed=false;
+let autoNext=0, autoRetry=0;
+/* 출격 카드 상태 — ⚠️ 여기 둬야 한다. 최초 `go()` 가 스크립트 끝에서 불리는데
+ * 카드 함수 블록이 그보다 뒤라, 아래에 두면 `cardPrevOwn` 이 TDZ 로 터진다. */
+let cardT = 0;            // 자동 확정까지 남은 초
+let cardPrevOwn = 0;      // 직전 보유 수 — (a') 는 「보유가 늘었나」로만 본다
+
+function resize(){
+  DPR=Math.min(2, window.devicePixelRatio||1);
+  VW=stage.clientWidth; VH=stage.clientHeight;
+  if(VW<2||VH<2) return;
+  cv.width=Math.round(VW*DPR); cv.height=Math.round(VH*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.imageSmoothingEnabled=false;
+  if(P) layout();
+}
+function layout(){
+  cell = Math.max(2, Math.floor(Math.min(VW/P.cols, VH/P.rows)));
+  ox = Math.floor((VW - cell*P.cols)/2);
+  oy = Math.floor((VH - cell*P.rows)/2);
+  rimOn = cell >= RIM_MIN_CELL;
+  /* 뒷판은 왼쪽·위로 RIM_PAD 만큼 크다 — 0열·0행 칸의 바깥 윤곽이 앉을 자리다(아래 「파인 경계 윤곽선」). */
+  layer = document.createElement('canvas');
+  layer.width = Math.max(1,Math.round((P.cols*cell+RIM_PAD)*DPR));
+  layer.height= Math.max(1,Math.round((P.rows*cell+RIM_PAD)*DPR));
+  lctx = layer.getContext('2d');
+  lctx.setTransform(DPR,0,0,DPR,RIM_PAD*DPR,RIM_PAD*DPR);
+  lctx.imageSmoothingEnabled=false;
+  buildStamps();
+  repaintAll();
+  paintSky();
+}
+
+/* ─── 바탕 — 별 몇 점 (2026-12-14) ───────────────────────────────────────────────
+ * 격자 밖이 순수 검정이라 행성이 「빈 화면 위의 도형」으로 떠 있었다. 별을 깔되 **격자와 경쟁하지 않게** 셋을 건다:
+ *   ① **블록이 한 번이라도 있던 칸과 그 둘레에는 안 찍는다.** 반투명한 빈사 칸 뒤로 별이 비치면 알파(=체력)가
+ *      한 화소만큼 거짓말을 하고, 다 캔 자리에 남은 점은 **「덜 캔 블록」**으로 읽힌다(목표가 「전부 캐기」다).
+ *   ② **안 움직인다.** 반짝임·흐름 없음 — 눈은 움직이는 쪽으로 가고, 움직여야 할 건 배와 깨지는 칸뿐이다(2.3).
+ *   ③ **어둡다.** 제일 밝은 별(0.115)이 성한 일반 블록(0.214)의 절반이고, 대부분은 빈사 칸(0.043)보다도 어둡다.
+ * 성운·후광은 **안 깔았다** — 넓게 번지는 밝기는 ①을 지킬 수 없다(블록 뒤에 깔리면 빈사 칸이 그만큼 밝아진다).
+ * 매 프레임 비용 0: 한 번 구워 `#stage` 의 CSS 배경으로 넘긴다. 캔버스는 원래 투명하게 지우고 있었다. */
+function paintSky(){
+  const c = document.createElement('canvas');
+  if(!c.toDataURL || !stage.style) return;           // 헤드리스 하네스에는 없다
+  c.width = Math.round(VW*DPR); c.height = Math.round(VH*DPR);
+  const g = c.getContext('2d');
+  g.setTransform(DPR,0,0,DPR,0,0);
+  const rnd = rngOf(4242 + P.idx*131);
+  const pad = Math.max(2, Math.ceil(10/cell));        // 블록 자리에서 띄우는 칸 수 — 작은 칸일수록 더 띄운다
+  const n = Math.round(VW*VH/1500);
+  for(let k=0;k<n;k++){
+    const x = Math.floor(rnd()*VW), y = Math.floor(rnd()*VH), lv = rnd();
+    const cx = Math.floor((x-ox)/cell), cy = Math.floor((y-oy)/cell);
+    let near = false;
+    for(let dy=-pad; dy<=pad && !near; dy++) for(let dx=-pad; dx<=pad; dx++){
+      const xx=cx+dx, yy=cy+dy;
+      if(xx>=0 && yy>=0 && xx<P.cols && yy<P.rows && P.hp0[yy*P.cols+xx]>0){ near=true; break; }
+    }
+    if(near) continue;
+    g.fillStyle = lv<0.55 ? '#232838' : lv<0.9 ? '#394058' : '#565f7c';
+    g.fillRect(x,y,1,1);
+  }
+  stage.style.backgroundImage = 'url(' + c.toDataURL() + ')';
+  stage.style.backgroundSize = '100% 100%';
+}
+
+/* 블록 색. 체력이 닳으면 어두워져서 「거의 깨졌다」가 눈에 보인다. */
+function blockPaint(i){
+  const t=P.type[i];
+  if(t===EMPTY) return null;
+  const f = Math.max(0.18, P.hp[i]/P.hp0[i]);
+  const p = palOf(t);
+  return 'rgba('+p.board+','+p.a(f)+')';
+}
+
+/* ─── 칸 도장 — 규칙집 2.1-b 칸 크기 단계표의 구현 (2026-12-14, 토니 「너무 멋이 없다」) ───────────
+ * 전에는 `fillRect` 한 번·색 하나였다 = 평면 단색 사각형. 단계표가 요구하는 것:
+ *   cell ≥ 10 : 2변 1px 셰이딩 + 본체 · 균열 4단계 · 칸 안 형태(종류를 **형태로** 가른다)
+ *   cell 6~9  : 1변 1px 셰이딩 · 균열 2단계 · 형태 없음(종류는 색 + **테두리 유무**)
+ *   cell ≤ 5  : 단색 채움만 — 도장을 안 만든다(`stamp=null`), 아래 `paintCell` 이 옛 경로 그대로 탄다
+ * 🔑 **칸마다 그리지 않고 미리 구워둔다.** (종류 5 × 균열 단계 × 방향 4)를 `layout()` 때 한 번 찍어두고
+ *   `paintCell` 은 `drawImage` **한 번**으로 끝낸다 — 그림이 아무리 복잡해져도 칸당 호출 수가 안 는다.
+ *   후반 무기(톱·레이저·연쇄)는 한 프레임에 수백 칸을 더럽히므로, 칸당 비용을 그림에 묶으면 폰이 죽는다.
+ * 🔑 **알파는 여전히 체력이다.** 도장은 불투명으로 굽고, 찍을 때 `globalAlpha = PAL.a(f)` 를 건다 —
+ *   `blockPaint()` 가 내던 알파와 **같은 값**이다. 셰이딩·균열·형태가 전부 그 알파 아래에서 같이 꺼진다.
+ *   균열 단계는 알파를 대신하는 게 아니라 **같은 체력을 한 번 더 말한다**(「균열 3~4단계」가 규칙집 의도).
+ * 🔑 **휘도 사다리**(금 > 코어 > 폭발 > 장갑 > 일반)는 도장의 **칸 평균**과 **최댓값** 양쪽에서 선다.
+ *   밝히는 변과 어둡히는 변을 같이 넣어 평균이 본체색 근처에 머문다. 숫자는 `CB.stampStats()` 가 구운
+ *   도장을 직접 읽어 낸다 — 손으로 적지 않는다. 톤 값을 고치면 그걸 다시 돌려라.
+ * 🔑 **칸 경계는 그대로다.** 균열은 칸 **안**에 어두운 톤으로 긋고(뚫지 않는다) 격자선과 헷갈리지 않게
+ *   **대각 계단**으로만 간다 — 수평·수직으로 칸을 가로지르는 균열은 칸 경계가 하나 더 생긴 걸로 읽힌다.
+ * 세계관(0-b): 묻힌 것은 **기계 부품**이다. 형태는 판금·축·기어·배선 계보다 — 유기물 모티프 금지.
+ *   일반 = 민판(바탕이라 물러난다) · 금 = 너트(모따기 + 축구멍) · 장갑 = 리벳 박은 판금
+ *   코어 = 축 단면(동심 고리 + 허브) · 폭발 = 방열 슬롯이 난 축전 셀 */
+const CRACK_AT = [0.75, 0.50, 0.25];          // cell ≥ 10: 이 문턱 아래로 내려갈 때마다 한 단계. 6~9 는 가운데 것만 쓴다
+const STAMP_VARS = 4;                          // 균열 방향(좌우·상하 뒤집기). 같은 금이 줄지어 서면 무늬로 읽힌다
+let stamp=null, stampU=0, stampT=0, stampTier=0, stampStages=1;
+function tone(rgb, k){                         // k>0 흰 쪽 · k<0 검은 쪽. sRGB 에서 섞는다(캔버스 합성과 같은 공간)
+  const to = k>0 ? 255 : 0, a = Math.abs(k);
+  return 'rgb(' + rgb.split(',').map(v => Math.round(+v + (to - v)*a)).join(',') + ')';
+}
+/* 계단선 — 1px 사각형으로만 찍는다. 안티에일리어싱된 선은 칸 안에서 번져 「흐린 칸」이 된다. */
+function stairLine(g, x0, y0, x1, y1){
+  let dx=Math.abs(x1-x0), dy=Math.abs(y1-y0), sx=x0<x1?1:-1, sy=y0<y1?1:-1, e=dx-dy;
+  for(;;){
+    g.fillRect(x0,y0,1,1);
+    if(x0===x1 && y0===y1) break;
+    const e2=2*e;
+    if(e2>-dy){ e-=dy; x0+=sx; }
+    if(e2< dx){ e+=dx; y0+=sy; }
+  }
+}
+/* 균열 경로 — 칸 크기에 대한 비율(0~1). 단계가 오르면 앞 단계 위에 **더한다**(금이 자란다). */
+const CRACKS = [
+  [[0.30,0.00, 0.42,0.38]],                                   // 1: 위 변에서 들어온 짧은 금
+  [[0.42,0.38, 0.28,0.62],[0.28,0.62, 0.56,1.00]],            // 2: 꺾여서 아래 변까지
+  [[0.42,0.38, 0.78,0.56],[0.78,0.56, 1.00,0.48],[0.28,0.62, 0.00,0.80]]   // 3: 양옆으로 가지
+];
+/* ⚠️ **낱점만** 찍는다. 첫 판은 2px 짜리 토막과 대각으로 늘어선 점을 썼는데, 확대해 보니
+ *   토막은 글자(「-.」)로, 대각은 **균열로** 읽혔다 — 결이 체력 신호를 흉내 내면 안 된다. */
+const ROCK_GRAIN = [                           // [x, y, 밝은가] — x·y 는 칸 안쪽에 대한 비율
+  [],
+  [[0.22,0.34,0],[0.74,0.66,1]],
+  [],
+  [[0.68,0.26,0],[0.30,0.72,0]]
+];
+function stampOne(g, t, b, tier, stage, v){
+  const p = palOf(t), base = 'rgb('+p.board+')';
+  const hi = tone(p.board, 0.30), lo = tone(p.board, -0.34);
+  g.fillStyle = base; g.fillRect(0,0,b,b);
+  if(tier===2){
+    /* 칸 안 형태 — 종류마다 실루엣이 다르다(단색으로 바꿔도 갈린다) */
+    const m = (b-1)/2;                          // 가운데 (b 가 짝수면 .5)
+    if(t===ARMOR){                              // 리벳 박은 판금: 밝은 테 + 살짝 가라앉은 속판 + 네 귀 리벳
+      g.fillStyle = tone(p.board, 0.20);  g.fillRect(0,0,b,b);
+      g.fillStyle = tone(p.board, -0.05); g.fillRect(1,1,b-2,b-2);
+      const rv = b>=13 ? 2 : 1;
+      g.fillStyle = tone(p.board, -0.48);
+      for(const [rx,ry] of [[2,2],[b-2-rv,2],[2,b-2-rv],[b-2-rv,b-2-rv]]) g.fillRect(rx,ry,rv,rv);
+    } else if(t===CORE){                        // 축 단면: 고리 + 허브
+      const s = b-4;
+      g.fillStyle = tone(p.board, -0.40);
+      g.fillRect(2,2,s,1); g.fillRect(2,b-3,s,1); g.fillRect(2,2,1,s); g.fillRect(b-3,2,1,s);
+      const h = b%2 ? (b>=11 ? 3 : 1) : 2;
+      g.fillStyle = hi;                         // 허브는 윗변과 같은 톤까지만 — 더 밝히면 코어가 금 본체(0.618)를 넘는다
+      g.fillRect(Math.floor(m - (h-1)/2), Math.floor(m - (h-1)/2), h, h);
+    } else if(t===BOOM){                        // 축전 셀: 방열 슬롯 두 줄. 변까지 안 닿는다 — 닿으면 칸이 셋으로 갈려 보인다
+      const y1 = Math.round(b*0.30), y2 = b-1-y1;
+      g.fillStyle = tone(p.board, -0.55);
+      g.fillRect(2,y1,b-4,1); g.fillRect(2,y2,b-4,1);
+      if(y2-y1 >= 4){ g.fillStyle = hi; g.fillRect(3,(y1+y2)>>1,b-6,1); }   // 슬롯 사이 달아오른 심선 — 슬롯이 깎은 밝기를 되돌린다
+    } else if(t===GOLD){                        // 너트: 축구멍. 모따기는 맨 끝에(셰이딩까지 같이 깎아야 한다)
+      const h = b%2 ? 3 : (b>=12 ? 4 : 2);
+      g.fillStyle = tone(p.board, -0.60);
+      g.fillRect(Math.floor(m - (h-1)/2), Math.floor(m - (h-1)/2), h, h);
+    } else {                                    // 일반: 민판 + **돌결**. 가공된 부품 넷과 달리 거칠다 = 「부품이 돌에 묻혀 있다」
+      /* 결은 밝은 점과 어두운 점을 같이 찍어 평균을 안 움직인다 — 칸 밝기는 체력 몫이라 결이 건드리면 안 된다.
+       * 절반은 비워 둔다. 전부 찍으면 무늬가 되고, 무늬는 격자와 경쟁한다. */
+      const dk = tone(p.board, -0.17), lt = tone(p.board, 0.12);
+      for(const s of ROCK_GRAIN[v]){ g.fillStyle = s[2] ? lt : dk;
+        g.fillRect(1+Math.round(s[0]*(b-3)), 1+Math.round(s[1]*(b-4)), 1, 1); }
+    }
+    g.fillStyle = hi; g.fillRect(0,0,b,1);      // 2변 셰이딩: 위 = 밝게
+    g.fillStyle = t===ARMOR ? tone(p.board, -0.12) : lo; g.fillRect(0,b-1,b,1);    //            아래 = 어둡게. 기체 「금속 3단」과 같은 처리다(0-b 같은 계보)
+  } else {
+    if(t===ARMOR || t===CORE){                  // 6~9px: 형태 대신 **테두리 유무**. 사다리에서 이웃한 종끼리 번갈아 갈린다
+      g.fillStyle = tone(p.board, 0.20);  g.fillRect(0,0,b,b);
+      g.fillStyle = tone(p.board, -0.16); g.fillRect(1,1,b-2,b-2);
+    }
+    g.fillStyle = hi; g.fillRect(0,0,b,1);      // 1변 셰이딩
+  }
+  /* 균열 — 어두운 톤으로 **긋는다**(뚫지 않는다: 뚫으면 칸 외곽이 깎여 경계가 흐려진다) */
+  if(stage>0){
+    g.save();
+    if(v&1){ g.translate(b,0); g.scale(-1,1); }
+    if(v&2){ g.translate(0,b); g.scale(1,-1); }
+    g.fillStyle = tone(p.board, -0.66);
+    const q = n => Math.round(n*(b-1));
+    if(tier===2){
+      for(let s=0; s<stage; s++) for(const c of CRACKS[s]) stairLine(g, q(c[0]),q(c[1]),q(c[2]),q(c[3]));
+    } else stairLine(g, q(0.2),q(0.1),q(0.8),q(0.9));
+    g.restore();
+  }
+  if(tier===2 && t===GOLD){                     // 너트 모따기 — 네 귀를 **비운다**. 금만 실루엣이 사각이 아니다
+    const k = b>=12 ? 2 : 1;
+    for(const [cx,cy,sx,sy] of [[0,0,1,1],[b,0,-1,1],[0,b,1,-1],[b,b,-1,-1]])
+      for(let j=0;j<k;j++) g.clearRect(sx>0?cx:cx-(k-j), sy>0?cy+j:cy-j-1, k-j, 1);
+  }
+}
+function buildStamps(){
+  stampTier = cell>=10 ? 2 : cell>=6 ? 1 : 0;
+  if(!stampTier){ stamp=null; return; }
+  stampStages = stampTier===2 ? CRACK_AT.length+1 : 2;
+  stampU = cell*DPR; stampT = Math.ceil(stampU)+1;      // +1: 이웃 도장이 샘플링에 묻어나지 않게
+  stamp = document.createElement('canvas');
+  stamp.width = stampT*stampStages*STAMP_VARS; stamp.height = stampT*5;
+  const g = stamp.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const b = cell-1;
+  for(let t=ROCK; t<=CORE; t++) for(let st=0; st<stampStages; st++) for(let v=0; v<STAMP_VARS; v++){
+    g.setTransform(DPR,0,0,DPR, (st*STAMP_VARS+v)*stampT, (t-1)*stampT);
+    stampOne(g, t, b, stampTier, st, v);
+  }
+}
+function crackStage(r){
+  if(stampTier===2) return r>CRACK_AT[0] ? 0 : r>CRACK_AT[1] ? 1 : r>CRACK_AT[2] ? 2 : 3;
+  return r>CRACK_AT[1] ? 0 : 1;
+}
+/* ─── 파인 경계 윤곽선 — 규칙집 2.1 표 마지막 행 (2026-12-14) ─────────────────────────────────
+ * 「칸 경계를 따르는 1px, `--accent` 계열, 발광 없음.」 단계표를 다 넣고도 첫 행성이 **「파란 덩어리」**로
+ * 남았다 — 일반 블록은 민판이라 칸 **안**에서는 더 가를 게 없다. 남은 수는 칸 **밖**이다.
+ *
+ * 🔑 **무엇을 두르나: 남은 덩어리의 실루엣.** 블록 칸과 빈 칸(파였든 원래 비었든 격자 밖이든)이 맞닿는 변에만
+ *   긋는다. 블록끼리 맞닿은 안쪽 경계는 **안 긋는다** — 거기는 이미 1px 어두운 간격이 칸을 가르고 있고,
+ *   그걸 밝은 선으로 메우면 모눈종이가 돼서 덩어리가 아니라 **그물**이 보인다(찍어서 비교하고 버렸다).
+ * 🔑 **어디에 긋나: 간격 화소.** 칸은 `cell-1` 만 칠하고 오른쪽·아래 1px 을 비워 둔다. 윤곽은 **그 빈 줄**에만
+ *   앉는다 ⇒ 블록 몸통을 한 화소도 안 덮는다(종류·체력·균열 신호 그대로). 왼쪽·위 변은 **이웃 칸의** 간격 줄이다.
+ *   ⇒ 칸 (x,y) 가 책임지는 건 **자기 오른쪽 줄 · 아래 줄 · 그 모서리 한 점**뿐이다(둘 중 하나만 블록이면 긋는다).
+ *   0열·0행의 왼쪽·위 바깥 줄만 예외로 뒷판 여백(`RIM_PAD`)에 그 칸이 직접 긋는다.
+ * 🔑 **간격이 없으면 안 긋는다.** `cell ≤ 4` 는 칸이 꽉 차서 윤곽이 앉을 빈 줄이 없다 — 억지로 그으면 3px 칸의
+ *   1/3 을 덮는다. 320 화면의 4px·3px 행성은 윤곽 없이 간다(단계표가 작은 칸에서 규칙을 줄이는 것과 같은 처방).
+ * 🔑 **색: `--accent` 는 이 게임에 없다.** 그 역할(장착·진행·상성)을 여기서는 `--ok` 민트가 맡고 있어 그 계열로 간다.
+ *   `#3fd0a8` — 휘도 0.4900(상한 0.5253 의 93%, 금 본체 0.6180 의 79%). 색상 163° 는 블록 다섯(14·40·217·219·274°)
+ *   어디에도 없어 종류로 안 읽힌다. `--ok` 원색 `#4ef0c0` 은 0.6775 로 **금보다 밝아서** 못 쓴다.
+ *   불투명 채움 · `source-over` · 정수 화소 사각형뿐이라 **합성 뒤 화소 = 이 색 그대로**다(DPR 1·2 에서. 번짐·가산 없음).
+ * 🔑 **값은 체력을 안 탄다.** 블록 알파는 체력이지만 윤곽은 **형태**다 — 빈사 칸 옆에서도 같은 밝기로 선다.
+ * 🔑 **무효화: 칸이 깨지면 그 칸 + 왼쪽 · 위 · 왼쪽위** 세 이웃의 줄이 바뀐다(위 책임 분담에서 바로 나온다).
+ *   `hit()` 이 그 셋을 `dirty` 에 같이 넣고, `draw()` 가 한 프레임 안의 중복을 걸러 칸당 한 번만 칠한다.
+ *   체력만 깎인 타격은 이웃을 안 건드린다. 안쪽 칸은 이웃 셋을 읽기만 하고 **그리기 호출이 0** 늘어난다. */
+const RIM_COLOR = '#3fd0a8';
+const RIM_PAD = 1;                              // 뒷판 왼쪽·위 여백(px). 0열·0행의 바깥 윤곽 자리
+const RIM_MIN_CELL = 5;                         // 이 아래는 간격이 없다(`cell>4` 에서만 1px 을 비운다)
+let rimOn = false;
+function rimCell(x, y, a){                      // a = 이 칸이 블록인가
+  const C=P.cols, T=P.type, i=y*C+x, X=x*cell, Y=y*cell, g=cell-1;
+  const inR = x+1<C, inB = y+1<P.rows;
+  const sr = inR && T[i+1]!==EMPTY, sb = inB && T[i+C]!==EMPTY;
+  const r = sr!==a, b = sb!==a;
+  if(r || b){
+    lctx.fillStyle = RIM_COLOR;
+    if(r) lctx.fillRect(X+g, Y, 1, cell);                  // 오른쪽 줄(모서리 점 포함)
+    if(b) lctx.fillRect(X, Y+g, r ? g : cell, 1);          // 아래 줄
+  } else if((inR && inB && T[i+C+1]!==EMPTY) !== a){       // 대각 이웃만 다르다 → 모서리 한 점(꺾이는 자리가 안 끊기게)
+    lctx.fillStyle = RIM_COLOR; lctx.fillRect(X+g, Y+g, 1, 1);
+  }
+  if(x===0){                                               // 격자 왼쪽 바깥 줄
+    if(a){ lctx.fillStyle = RIM_COLOR; lctx.fillRect(-1, y===0 ? -1 : Y, 1, y===0 ? cell+1 : cell); }
+    else if(sb){ lctx.fillStyle = RIM_COLOR; lctx.fillRect(-1, Y+g, 1, 1); }
+  }
+  if(y===0){                                               // 격자 위쪽 바깥 줄
+    if(a){ lctx.fillStyle = RIM_COLOR; lctx.fillRect(X, -1, cell, 1); }
+    else if(sr){ lctx.fillStyle = RIM_COLOR; lctx.fillRect(X+g, -1, 1, 1); }
+  }
+}
+function paintCell(i){
+  const x=i%P.cols, y=(i-x)/P.cols, t=P.type[i];
+  const mx = x===0 ? RIM_PAD : 0, my = y===0 ? RIM_PAD : 0;        // 가장자리 칸은 바깥 여백 줄까지 자기 것이다
+  lctx.clearRect(x*cell-mx, y*cell-my, cell+mx, cell+my);
+  if(t!==EMPTY){
+    if(!stamp){                                 // cell ≤ 5: 단색 채움만(단계표 맨 아랫줄). 옛 경로 그대로다
+      lctx.fillStyle=blockPaint(i);
+      lctx.fillRect(x*cell, y*cell, cell-(cell>4?1:0), cell-(cell>4?1:0));
+    } else {
+      const r = P.hp[i]/P.hp0[i];
+      let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0;   // 자리 해시 — 줄무늬·대각 무늬가 안 생기게
+      h = Math.imul(h ^ (h>>>13), 1274126177);
+      const col = crackStage(r)*STAMP_VARS + ((h>>>16) & 3);
+      lctx.globalAlpha = palOf(t).a(r<0.18 ? 0.18 : r);     // ← 체력. `blockPaint()` 와 같은 식이다
+      lctx.drawImage(stamp, col*stampT, (t-1)*stampT, stampU, stampU, x*cell, y*cell, cell, cell);
+      lctx.globalAlpha = 1;
+    }
+  }
+  if(rimOn) rimCell(x, y, t!==EMPTY);
+}
+/* 구운 도장의 휘도를 **직접 읽어** 낸다 — 사다리 검증용(도구·테스트가 부른다). 균열 없는 도장만 본다.
+ * mean = 칸 안(간격 제외) 평균 · peak = 제일 밝은 화소. 빈 화소(금 모따기)는 바탕 `--bg` 로 친다. */
+function stampStats(){
+  if(!stamp) return null;
+  const lin = c => { c/=255; return c<=0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
+  const L = (r,g,b) => 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b);
+  const n = Math.round((cell-1)*DPR), g = stamp.getContext('2d'), out = {};
+  for(const [k,t] of [['gold',GOLD],['core',CORE],['boom',BOOM],['armor',ARMOR],['rock',ROCK]]){
+    const d = g.getImageData(0, (t-1)*stampT, n, n).data;
+    let sum=0, peak=0;
+    for(let j=0;j<d.length;j+=4){
+      const a=d[j+3]/255, l = L(d[j]*a + 6*(1-a), d[j+1]*a + 7*(1-a), d[j+2]*a + 13*(1-a));
+      sum+=l; if(l>peak) peak=l;
+    }
+    out[k] = { mean: sum/(d.length/4), peak };
+  }
+  return out;
+}
+function repaintAll(){
+  lctx.clearRect(-RIM_PAD,-RIM_PAD,P.cols*cell+RIM_PAD,P.rows*cell+RIM_PAD);
+  /* 윤곽이 켜져 있으면 **빈 칸도** 돈다 — 블록 왼쪽·위에 붙은 빈 칸이 그 변의 줄을 들고 있다 */
+  for(let i=0;i<P.type.length;i++) if(rimOn || P.type[i]!==EMPTY) paintCell(i);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   9. 채굴
+   ═══════════════════════════════════════════════════════════════ */
+function crPerBlock(){
+  return BAL.crBase * Math.pow(BAL.crGrow, P.idx) * perkCr();
+}
+function gx(i){ const x=i%P.cols; return ox + x*cell + cell/2; }
+function gy(i){ const x=i%P.cols; return oy + ((i-x)/P.cols)*cell + cell/2; }
+
+/* 한 칸에 피해를 준다. 깨지면 chain 깊이를 들고 폭발을 전파한다. */
+function hit(i, dmg, depth){
+  if(i<0 || i>=P.type.length) return 0;
+  const t=P.type[i];
+  if(t===EMPTY) return 0;
+  P.hp[i] -= dmg;
+  if(P.hp[i] > 0){ dirty.push(i); return 0; }
+
+  // 깨졌다
+  P.type[i]=EMPTY; P.left--; dirty.push(i);
+  if(P.seized) P.seized[i]=t;                   // 깬 자리의 **옛 종류**를 남긴다 — 스킬 3(압류)이 금·코어·장갑이었던 자리만 거둬간다. 없으면 빈 칸에 도장 찍기가 된다
+  if(rimOn){                                    // 실루엣이 바뀌었다 — 이 칸에 맞닿은 줄을 들고 있는 세 이웃도 다시 칠한다(그리기 전용, 판정과 무관)
+    const C=P.cols, x=i%C;
+    if(x>0) dirty.push(i-1);
+    if(i>=C){ dirty.push(i-C); if(x>0) dirty.push(i-C-1); }
+  }
+  let got = crPerBlock() * (t===GOLD?BAL.goldCr : t===CORE?40 : t===ARMOR?2.5 : 1);
+  S.cr += got; runCR += got;
+  let n = 1;
+  burst(gx(i), gy(i), t);
+  if(t===GOLD || t===CORE) pops.push({x:gx(i),y:gy(i),v:'+'+fmt(got),c:palOf(t).burst,l:1});
+
+  // 부품 조각. **토스트를 안 띄운다** — 획득은 사건이 아니라 누적이고(TG-08 판정),
+  // 금 블록은 흔해서 알림으로 깔면 격자가 알림에 덮인다. 상단바 카운터가 상시로 들고 있다.
+  if(t===GOLD || t===CORE){
+    const fr = t===CORE ? BAL.fragCore : (Math.random() < BAL.fragGold ? 1 : 0);
+    if(fr) S.frag += fr;
+  }
+
+  if(t===CORE) checkGoal('core');
+  // 마지목 블록은 여기서 바로 트집는다. 루프의 주기 검사만 믿으면
+  // 마무리 터지고 나서 0.25초 뒤에 클리어가 떨려 붙는다.
+  if(P.left<=0) checkGoal();
+
+  // 폭발 블록은 이웃을 즉사시킨다. 광맥이 줄로 이어져 있으면 여기서 연쇄가 달린다.
+  if(t===BOOM && depth<400){
+    const x=i%P.cols, y=(i-x)/P.cols, R=BAL.boomR;
+    for(let j=-R;j<=R;j++) for(let k=-R;k<=R;k++){
+      if(!j&&!k) continue;
+      const xx=x+k, yy=y+j;
+      if(xx<0||yy<0||xx>=P.cols||yy>=P.rows) continue;
+      n += hit(yy*P.cols+xx, BAL.boomDmg, depth+1);
+    }
+  }
+  return n;
+}
+
+function burst(x,y,t){
+  if(parts.length>260) return;
+  const c = palOf(t).burst;
+  const k = t===BOOM?7:3;
+  for(let i=0;i<k;i++)
+    parts.push({x,y,vx:(Math.random()-.5)*110,vy:(Math.random()-.5)*110,l:0.42,c});
+}
+
+/* 가장 가까운 블록 찾기. 배의 이동과 모든 무기가 이걸 기준으로 돈다. */
+function nearest(px,py,skipArmor){
+  let best=-1, bd=Infinity, hitR=-1;
+  // 배가 곝자 밖에 나가 있으면 가쟀리로 당기서 탐색을 시작한다.
+  // 얼마든 멀리 밖에 있을 수 있고, 그만큼 헛도는 링을 도는 것은 낭몽이다.
+  const cxi = Math.max(0, Math.min(P.cols-1, Math.floor((px-ox)/cell)));
+  const cyi = Math.max(0, Math.min(P.rows-1, Math.floor((py-oy)/cell)));
+  const consider = (xx,yy)=>{
+    if(xx<0||yy<0||xx>=P.cols||yy>=P.rows) return false;
+    const i=yy*P.cols+xx, t=P.type[i];
+    if(t===EMPTY) return false;
+    if(skipArmor && t===ARMOR) return false;
+    const d=(gx(i)-px)**2+(gy(i)-py)**2;
+    if(d<bd){ bd=d; best=i; }
+    return true;
+  };
+  // 안쪽에서 바깥으로 링을 넓혀가며 찾는다. 3천 칸을 매번 전수조사하면 느리다.
+  const maxR = Math.max(P.cols,P.rows);
+  for(let r=0; r<maxR; r++){
+    let found=false;
+    if(r===0){
+      found = consider(cxi,cyi);
+    } else {
+      // 둘레만 훑는다. 예전엔 (2r+1)^2 칸을 전부 돌며 둘레가 아닌 칸을
+      // continue 로 버렸다. 둘레 길이 O(r) 짜리 일을 O(r^2) 로 한 셀이라
+      // 전진 탐색이 O(R^3) 이 됐고, 60칸 곝자에서 한 호출에
+      // 7만 번을 도는 바람에 프레임을 잡아먹었다.
+      for(let k=-r;k<=r;k++){
+        if(consider(cxi+k, cyi-r)) found=true;
+        if(consider(cxi+k, cyi+r)) found=true;
+      }
+      for(let j=-r+1;j<=r;j++){
+        if(consider(cxi-r, cyi+j-1)) found=true;
+        if(consider(cxi+r, cyi+j-1)) found=true;
+      }
+    }
+    if(found && hitR<0) hitR=r;
+    // 반지름을 한 칸 더 넓혀보고 끝낸다. 대각선 쪽이 더 가까울 수 있어서.
+    if(hitR>=0 && r>=hitR+1) break;
+  }
+  if(best<0 && skipArmor) return nearest(px,py,false);
+  return best;
+}
+
+/* 가장 빽빽한 자리 — 박격포가 노리는 곳. 포격은 덩어리 한가운데에 꽂혀야 맛이다. */
+function densest(){
+  let best=-1, bs=-1;
+  const step=Math.max(1,Math.floor(P.cols/14));
+  for(let y=1;y<P.rows-1;y+=step) for(let x=1;x<P.cols-1;x+=step){
+    let s=0;
+    for(let j=-2;j<=2;j++) for(let k=-2;k<=2;k++){
+      const xx=x+k, yy=y+j;
+      if(xx<0||yy<0||xx>=P.cols||yy>=P.rows) continue;
+      const t=P.type[yy*P.cols+xx];
+      if(t!==EMPTY) s += (t===BOOM?4:1);   // 폭발 블록이 있으면 거길 노린다
+    }
+    if(s>bs){ bs=s; best=y*P.cols+x; }
+  }
+  return bs>0?best:-1;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   10. 무기 발사 — 패턴이 전부 다르다.
+   ═══════════════════════════════════════════════════════════════ */
+const FIRE_RATE = { drill:0.16, scatter:0.34, chain:0.42, saw:0.10, mortar:0.75, laser:1.05 };
+let cool = {};
+
+function fireAll(dt){
+  for(const id of S.slots){
+    if(!id) continue;
+    const rate = FIRE_RATE[id] || 0.3;
+    cool[id] = (cool[id]||0) - dt;
+    if(cool[id] > 0) continue;
+    cool[id] = rate;
+    const dmg = wDmg(id) * affOf(id) * rate;   // 초당 피해를 발사 간격에 맞춰 환산
+    fire(id, dmg);
+  }
+}
+
+/* ─── 발사 연출 (2026-12-14, 사양 `art/drafts/weapon-fx.md` · 규칙집 2.3-b) ─────────────────────────
+ * 전에는 여섯 무기가 `{x,y,tx,ty,c,w}` 직선 하나를 나눠 썼다 — 갈리는 건 색·굵기·수명뿐이었다.
+ * 지금은 **발사 1회 = `shots` 엔트리 1개**이고 `k`(종류)마다 다른 도형으로 그린다(`drawFx()`).
+ *   드릴 `{k,i}` · 산탄 `{k,x,y,pts:[{tx,ty,i}×3]}` · 연쇄 `{k,x,y,cells}` · 박격포 `{k,x,y,i,live}` · 레이저 `{k,row,lo,hi,live}`
+ *   칸은 **인덱스로** 든다(좌표는 그릴 때 계산 — 도중에 `resize()` 가 와도 안 어긋난다). `l` = 남은 수명, `L` = 넣을 때 수명.
+ * 🔑 **전부 불투명.** 알파로 사라지지 않고 형태로 사라진다 — 보드에서 알파는 체력이고(2.1-d), 색 자신이 상한(0.5253)
+ *   아래면 어느 바탕·몇 번 겹침·어떤 주사율에서도 상한을 못 넘는다(sRGB 합성은 두 색 휘도의 가중평균 이하다).
+ *   옛 색은 알파 1에서 드릴 0.6775 · 산탄 0.7127(금 0.6180보다 밝다) · 연쇄 0.5996 · 톱 0.8068 이었다.
+ * 🔑 **`parts` 를 안 쓴다.** `burst()` 는 260에서 조용히 굶고, 거긴 깨진 블록의 종류를 알리는 유일한 자리다.
+ * 🔑 **피해 로직은 그대로다** — `hit()` 의 순서·인자·난수 소비가 안 바뀐다. 연출은 그 결과를 받아 적기만 한다.
+ * 산탄 색은 TG-08 판정값(`SHIP_PAL.t` 와 같은 값 — 금빛 39~43° 금지). 판타지 전환으로 팔레트가 갈리면 여기 한 줄만 바꾼다. */
+const FXC = { drill:'#10c08c', scatter:'#ff8ad6', chain:'#3cc4ff', sawIdle:'#458f7f', sawBite:'#00c995', mortar:'#ff9a4d', laser:'#ff5df0' };
+const FX_LIFE = { drill:0.09, scatter:0.11, chain:0.13, mortar:0.22, laser:0.20 };   // 초. 옛 직선의 수명 그대로다
+const SHOT_CAP = 24;                           // 안전망. 여섯 전부 장착 실측 최대는 한 자릿수다
+function shoot(o){ if(shots.length>=SHOT_CAP) return; o.l = o.L = FX_LIFE[o.k]; shots.push(o); }
+/* 레이저가 칠 줄 = 블록이 제일 많은 가로줄. `fire()` 와 충전 표시(`drawFx`)가 **같은 함수**를 부른다 — 조준이 거짓말을 못 한다. */
+function laserRow(){
+  let bestY=-1, bn=-1;
+  for(let y=0;y<P.rows;y++){
+    let n=0;
+    for(let x=0;x<P.cols;x++) if(P.type[y*P.cols+x]!==EMPTY) n++;
+    if(n>bn){ bn=n; bestY=y; }
+  }
+  return bn>0 ? {y:bestY, n:bn} : null;
+}
+
+function fire(id, dmg){
+  let chain = 0;
+  if(id==='drill'){
+    const i=nearest(ship.x,ship.y,true);
+    if(i<0) return;
+    shoot({k:'drill', i});
+    chain = hit(i,dmg,0);
+
+  } else if(id==='scatter'){
+    const i=nearest(ship.x,ship.y,true); if(i<0) return;
+    const x=i%P.cols, y=(i-x)/P.cols;
+    const pts=[];                               // 항상 3개. 빗나간 알갱이도 그린다 — 맞은 것만 그으면 「3개를 동시에」가 안 보인다
+    for(let k=0;k<3;k++){
+      const xx=x+Math.round((Math.random()-.5)*7), yy=y+Math.round((Math.random()-.5)*7);
+      const tx=ox+xx*cell+cell/2, ty=oy+yy*cell+cell/2;     // gx()/gy() 는 보드 밖 인덱스에 못 쓴다
+      if(xx<0||yy<0||xx>=P.cols||yy>=P.rows){ pts.push({tx,ty,i:-1}); continue; }
+      const j=yy*P.cols+xx;
+      if(P.type[j]===EMPTY){ pts.push({tx,ty,i:-1}); continue; }
+      pts.push({tx,ty,i:j});
+      chain += hit(j,dmg/3,0);
+    }
+    shoot({k:'scatter', x:ship.x, y:ship.y, pts});
+
+  } else if(id==='chain'){
+    let i=nearest(ship.x,ship.y,true); if(i<0) return;
+    let px=ship.x, py=ship.y;
+    const cells=[];                             // 실제로 때린 순서. 같은 칸이 연달아 올 수 있다(재타격)
+    for(let k=0;k<3 && i>=0;k++){
+      cells.push(i);
+      px=gx(i); py=gy(i);
+      chain += hit(i,dmg/2,0);
+      i = nearest(px+(Math.random()-.5)*cell*3, py+(Math.random()-.5)*cell*3, true);
+    }
+    shoot({k:'chain', x:ship.x, y:ship.y, cells});
+
+  } else if(id==='saw'){
+    // 배 주위를 도는 톱날. 가장자리를 훑기 때문에 고리·초승달에서 압도적이다.
+    const r = cell*3.4;
+    const bx = ship.x+Math.cos(sawA)*r, by = ship.y+Math.sin(sawA)*r;
+    const cxi=Math.floor((bx-ox)/cell), cyi=Math.floor((by-oy)/cell);
+    let live=0;
+    for(let j=-1;j<=1;j++) for(let k=-1;k<=1;k++){
+      const xx=cxi+k, yy=cyi+j;
+      if(xx<0||yy<0||xx>=P.cols||yy>=P.rows) continue;
+      const i=yy*P.cols+xx;
+      if(P.type[i]!==EMPTY){ live++; chain += hit(i,dmg/3,0); }
+    }
+    if(live) sawBite = FIRE_RATE.saw + 0.02;    // 이 틱에 실제로 물었다. +0.02: 다음 틱까지 안 끊기게
+
+  } else if(id==='mortar'){
+    const i = densest(); if(i<0) return;
+    const x=i%P.cols, y=(i-x)/P.cols;
+    const live=[];                              // 맞기 **전에** 블록이 있던 칸. 비었으면 불발로 그린다(1.1)
+    for(let j=-1;j<=1;j++) for(let k=-1;k<=1;k++){
+      const xx=x+k, yy=y+j;
+      if(xx<0||yy<0||xx>=P.cols||yy>=P.rows) continue;
+      const c=yy*P.cols+xx;
+      if(P.type[c]!==EMPTY) live.push(c);
+      chain += hit(c, dmg, 0);
+    }
+    shoot({k:'mortar', x:ship.x, y:ship.y, i, live});
+    /* `burst(…,BOOM)` 을 **안 부른다.** 폭발 블록이 안 깨졌는데 폭발 블록 색 파편을 뿌리던 줄이다 —
+     * 파편 색은 「무슨 블록이 깨졌나」의 자리(2.1-d)라 없던 사건을 알린 셈이었다. 실제로 깨진 칸은 `hit()` 이 자기 색으로 뿌린다. */
+
+  } else if(id==='laser'){
+    // 블록이 제일 많은 가로줄을 통째로 관통. 성긴 격자에서 한 번에 쓸린다.
+    const t = laserRow();
+    if(!t) return;
+    const bestY=t.y, bn=t.n;
+    // 칸당 피해 = 총피해/칸수. 줄이 성길수록 한 칸이 받는 게 커진다.
+    const per = dmg * BAL.laserSpread / Math.max(1,bn);
+    const live=[]; let lo=-1, hi=-1;            // live = 맞기 전에 블록이 있던 열, lo/hi = 그 첫·끝
+    for(let x=0;x<P.cols;x++){
+      const i=bestY*P.cols+x;
+      if(P.type[i]!==EMPTY){ live.push(x); if(lo<0) lo=x; hi=x; chain += hit(i, per, 0); }
+    }
+    shoot({k:'laser', row:bestY, lo, hi, live});
+  }
+
+  if(chain>1){
+    lastChain=chain;
+    if(chain>bestChain) bestChain=chain;
+    if(chain>=6) pops.push({x:ship.x,y:ship.y-cell*2,v:'연쇄 '+chain,c:'#ff6a3d',l:1.1});
+    if(P.def.goal.t==='chain' && chain>=P.def.goal.n) checkGoal('chain');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   구역 스킬 (사양 docs/skills-zones.md) — 전역 W(구역 0~3)는 01-balance.js 가 선언한다.
+   여기서는 읽기만 한다 — 다시 선언하면 중복 선언으로 터진다.
+   ═══════════════════════════════════════════════════════════════ */
+function zoneNow(){ return typeof W==='number' ? W : 0; }
+
+/* 전체 화력. 14-ui.js 의 DPS 표시와 같은 식(wDmg*affOf, 발사 간격 미적용 — '초당'이라 rate 를 안 곱한다). */
+function totalDPS(){
+  let d=0;
+  for(const id of S.slots) if(id) d += wDmg(id)*affOf(id);
+  return d;
+}
+
+/* ─── 스킬 1 「봉인 해제」(구역 1) — 코어 셀이 그 행성에서 처음 깨지는 순간, 행성당 1회.
+ *   checkGoal('core') 와 같은 자리에서, done/win() 판정보다 먼저 돈다 — 그래서 win() 의 토스트가
+ *   읽는 runCR 에는 이 보너스가 이미 포함돼 있다(토스트를 따로 미룰 필요가 없다. 7절 확인2 대응). ───*/
+let sealedPlanet = -1;
+/* 🔑 행성에 들어갈 때마다 리셋한다 — `go()` 가 부른다(14-ui.js).
+ *   ⚠️ `sealedPlanet===P.idx` 만으로 막으면 **실패 후 재도전**(`go(P.idx)`, 같은 번호)에서
+ *   스킬이 영영 안 켜진다. 사양은 「행성 전환 시 플래그 리셋」이므로 들어올 때마다 푼다.
+ *   스킬3의 훑기 상태도 같이 푼다 — 훑는 중에 행성이 바뀌면 남은 열이 다음 행성을 때린다. */
+function skillsResetPlanet(){ sealedPlanet = -1; skill3Col = -1; skill3T = 0; seizedCR = 0; winToastPending = false; }
+function trySkill1(){
+  if(!P || zoneNow()!==1 || sealedPlanet===P.idx) return;
+  sealedPlanet = P.idx;
+  const sealDmg = totalDPS()*0.4;
+  if(sealDmg<=0) return;
+  for(let i=0;i<P.type.length;i++) if(P.type[i]!==EMPTY) hit(i, sealDmg, 0);
+}
+
+/* ─── 스킬 2 「경련」(구역 2) — 남은 블록 ≤20% 부터 0.5초 활성/1.5초 비활성 반복, 활성 중 피해 ×2.0.
+ *   fire() 를 감싸 fireAll() 이 넘기는 dmg 에 배수를 건다 — hit()·11-weapons.js 는 그대로 둔다. ───*/
+let dmgMul = 1, pulseClock = 0;
+const _fireRaw = fire;
+fire = function(id, dmg){ return _fireRaw(id, dmg*dmgMul); };
+function updateSkill2(dt){
+  if(!P || zoneNow()!==2 || P.total<=0 || (P.left/P.total) > 0.20){ dmgMul=1; pulseClock=0; return; }
+  pulseClock += dt;
+  if(pulseClock >= 2.0) pulseClock -= 2.0;
+  dmgMul = (pulseClock < 0.5) ? 2.0 : 1.0;
+}
+
+/* ─── 스킬 3 「일괄 결재」(구역 3) — 압류 집행관은 **마무리가 아니라 회수**가 본업이다.
+ *
+ *   🔴 처음 설계(잔여체력 ≤15% 칸을 끝낸다)는 **버렸다.** `clear` 목표 행성은 '남은 칸 0'이어야
+ *      승리라서 승리 순간 '거의 깨진 칸'이 존재할 수 없다 ⇒ 효과가 0 이었다.
+ *      실측: 절차 생성은 GOALS 6칸 중 3칸(50%), **수제 12개는 8개(66.7%)가 clear** — 플레이어가
+ *      배우는 앞쪽이 더 나쁘다. 고장난 건 '언제'가 아니라 '무엇을'이라 **대상을 바꿨다**
+ *      (아디 판정 D, art/orders/2026-12-15-core-breaker-스킬3-발동시점.md).
+ *
+ *   새 조건: win() 직후, **이번 판에 내가 깬 칸 중 금·코어·장갑이었던 자리**를 좌→우로 훑으며
+ *   도장을 찍고 자리마다 CR 을 추가로 걷는다. 주어가 모든 행성에서 1 이상이다 — 승리했다면 깬 칸은 반드시 있다.
+ *   일반 블록은 대상이 아니다: 전부 걷으면 「압류」가 아니라 「청소」이고 수천 칸이 된다.
+ *
+ *   ⚠️ 3초 창을 넘길 것 같으면 칸 수를 줄이지 말고 **한 프레임에 여러 열을 동시에 찍는다**.
+ *      「찍는다」 문법에는 보간이 없으므로 동시 찍기가 문법 위반이 아니다. 아래 while 이 그 역할을 한다.
+ *      최대 폭 62칸 / 80칸초 ≈ 0.78초라 지금은 여유가 있다.
+ *
+ *   🔑 **조각은 안 걷는다 — CR 만 걷는다(사양에서 벗어난 곳, 의도적).** 아디 사양은 'CR·조각'이었는데
+ *      조각 경제는 지금 **쓸 데가 도색 60조각뿐이라 약 70분이면 살 게 없어진다**(프레임 제외 여파, 토니 판정 대기).
+ *      거기에 공급을 더 얹으면 바닥이 더 빨리 온다. 압류는 '자산을 돈으로 바꾸는 것'이라 CR 이 설명과도 맞는다.
+ *      조각 경제 판정이 나면 그때 같이 본다. ───*/
+const SKILL3_ON = true;
+const SKILL3_SPEED = 80;         // 칸(열)/초 — 좌→우 훑는 속도. 연출 예산 0.8초의 근거
+const SEIZE_RATE = 0.35;         // 그 자리가 원래 낸 CR 의 몇 배를 더 걷나
+const SKILL3_THRESH = 0.15;      // (옛 설계의 문턱 — 지금 경로에서는 안 쓴다. 되돌릴 때를 위해 남겨둔다)
+let skill3Col = -1, skill3T = 0, seizedCR = 0;
+
+/* 압류 대상 = 금·코어·장갑이었던 자리. 일반 블록(ROCK)·폭발(BOOM)은 자산이 아니다. */
+function seizeValue(t){
+  if(t===GOLD) return crPerBlock()*BAL.goldCr*SEIZE_RATE;
+  if(t===CORE) return crPerBlock()*40*SEIZE_RATE;
+  if(t===ARMOR) return crPerBlock()*2.5*SEIZE_RATE;
+  return 0;
+}
+function seizableCount(){
+  if(!P || !P.seized) return 0;
+  let n=0;
+  for(let i=0;i<P.seized.length;i++) if(seizeValue(P.seized[i])>0) n++;
+  return n;
+}
+function skill3Start(){
+  if(!SKILL3_ON || !P || zoneNow()!==3) return false;
+  if(seizableCount()<=0) return false;          // 걷을 자리가 없으면 아예 안 켠다 — 연출만 도는 걸 막는다
+  skill3Col = 0; skill3T = 0; seizedCR = 0;
+  return true;
+}
+function skill3Step(dt){
+  if(skill3Col<0 || !P) return;
+  skill3T += dt;
+  const target = Math.floor(skill3T*SKILL3_SPEED);
+  while(skill3Col<=target && skill3Col<P.cols){
+    for(let y=0;y<P.rows;y++){
+      const i=y*P.cols+skill3Col, t=P.seized[i];
+      const got = seizeValue(t);
+      if(got>0){
+        P.seized[i]=EMPTY;                      // 같은 자리를 두 번 걷지 않는다
+        S.cr += got; runCR += got; seizedCR += got;
+        pops.push({x:gx(i),y:gy(i),v:'+'+fmt(got),c:palOf(t).burst,l:1});
+      }
+    }
+    skill3Col++;
+  }
+  if(skill3Col>=P.cols){ skill3Col=-1; flushWinToast(); }   // 장부는 압류가 끝나야 확정된다
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   11. 목표 판정
+   ═══════════════════════════════════════════════════════════════ */
+function goalText(){
+  const g=P.def.goal;
+  if(g.t==='clear') return '전부 캐기';
+  if(g.t==='core')  return '코어 파괴'+(g.sec?' · '+Math.ceil(goalTimer)+'초':'');
+  if(g.t==='timed') return Math.round(g.pct*100)+'% · '+Math.ceil(goalTimer)+'초';
+  if(g.t==='chain') return '연쇄 '+g.n+'회 (최고 '+bestChain+')';
+  return '';
+}
+function checkGoal(reason){
+  if(cleared||failed) return;
+  if(reason==='core') trySkill1();
+  const g=P.def.goal;
+  let done=false;
+  if(g.t==='clear') done = P.left<=0;
+  else if(g.t==='core') done = reason==='core' || !P.type.includes(CORE);
+  else if(g.t==='timed') done = (1 - P.left/P.total) >= g.pct;
+  else if(g.t==='chain') done = reason==='chain' || bestChain>=g.n;
+  if(P.left<=0) done=true;
+  if(done) win();
+}
+function win(){
+  if(cleared) return;
+  cleared=true;
+  const seizing = skill3Start();
+  S.cleared[P.idx]=1;
+  if(P.idx+1 > S.best) S.best = P.idx+1;
+  if(P.idx+1 > (S.runBest||0)) S.runBest = P.idx+1;
+  save();
+  /* 🔴 **압류가 돌 때는 토스트를 미룬다.** 스킬 3은 효과가 전부 수익이라,
+   * 여기서 확정 숫자를 박으면 **박는 그 순간 이미 틀린 값**이 된다 — 프레임·등급 때
+   * 두 번 터진 「화면이 사실과 다른 걸 말한다」와 같은 자리다.
+   * 압류는 약 0.78초면 끝나 3초 창 안에 들어오고, 「장부는 결재가 끝나야 확정된다」는
+   * 세계 설명과도 맞는다(아디 추천). 스킬1은 win() **앞**에서 돌아 이미 runCR 에 들어있다. */
+  winToastPending = true;
+  if(!seizing) flushWinToast();
+  autoNext = 3;
+  drawUI();
+}
+/* 한 번만 뜨고, 뜨는 순간의 runCR 을 읽는다. */
+let winToastPending = false;
+function flushWinToast(){
+  if(!winToastPending || !P) return;
+  winToastPending = false;
+  toast('🪐 '+P.def.n+' 완료 — '+fmt(runCR)+' CR 획득'
+        + (seizedCR>0 ? '\n⚑ 압류 회수 +'+fmt(seizedCR)+' CR' : '')
+        + '\n3초 뒤 다음 행성으로');
+  drawUI();
+}
+function lose(){
+  if(failed||cleared) return;
+  failed=true;
+  autoRetry = 4;
+  toast('⏱ 시간 초과 — '+Math.round((1-P.left/P.total)*100)+'% 까지 캤다.\n4초 뒤 다시 들어간다. 무기를 키우면 다음엔 뚫린다');
+  drawUI();
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   12. 루프
+   ═══════════════════════════════════════════════════════════════ */
+let last=0, acc=0, running=true;
+function frame(ts){
+  requestAnimationFrame(frame);
+  if(!P||!layer) return;
+  if(!last) last=ts;
+  let dt=(ts-last)/1000; last=ts;
+  if(dt>0.25) dt=0.25;            // 탭 전환 후 한꺼번에 몰아치는 것 방지
+  try{ step(dt); cardTick(dt); draw(); }
+  catch(e){
+    // 루프가 한 번 죽으면 게임이 통째로 멈춘다. 조용히 죽는 게 제일 나쁘다.
+    running=false;
+    toast('⚠ 오류: '+(e&&e.message||e));
+    console.error(e);
+  }
+}
+function step(dt){
+  sawA += dt*9;
+
+  // 배는 가장 가까운 블록 쪽으로 미끄러진다. 정확히 붙지 않고 조금 떨어져 공전한다.
+  const i = nearest(ship.x, ship.y, true);
+  if(i>=0){
+    const tx=gx(i), ty=gy(i);
+    const dx=tx-ship.x, dy=ty-ship.y, d=Math.hypot(dx,dy)||1;
+    const want = cell*3.0;
+    const pull = (d-want)/Math.max(1,d);
+    const sp = 290 + S.perk.dmg*6;
+    ship.vx += dx*pull*dt*6; ship.vy += dy*pull*dt*6;
+    ship.vx += -dy/d*dt*120; ship.vy += dx/d*dt*120;   // 접선 성분 → 공전
+    const v=Math.hypot(ship.vx,ship.vy);
+    if(v>sp){ ship.vx=ship.vx/v*sp; ship.vy=ship.vy/v*sp; }
+    ship.vx*=0.94; ship.vy*=0.94;
+    ship.a=Math.atan2(ship.vy,ship.vx);
+  }
+  ship.x+=ship.vx*dt; ship.y+=ship.vy*dt;
+
+  updateSkill2(dt);
+  if(!cleared && !failed){
+    fireAll(dt);
+    const g=P.def.goal;
+    if(g.sec!==undefined || g.t==='timed'){
+      goalTimer -= dt;
+      if(goalTimer<=0){
+        if(g.t==='timed' && (1-P.left/P.total) >= g.pct) win(); else lose();
+      }
+    }
+    checkGoal();
+  }
+  skill3Step(dt);
+
+  if(autoNext>0){ autoNext-=dt; if(autoNext<=0){ autoNext=0; go(P.idx+1); } }
+  // 실패해도 알아서 다시 들어간다. 이걸 사람에게 및어놓으면
+  // 제한시간 한 번 놓치는 살시 생산이 멈춘다 — 자동 채굴 게임이
+  // 자동이 아니게 된다. 시뮬레이션에서 실제로 12행성에서
+  // 25분간 진행률 46%, 클레딧 54.5K 에 얼어붙었다.
+  if(autoRetry>0){ autoRetry-=dt; if(autoRetry<=0){ autoRetry=0; go(P.idx); } }
+
+  for(let k=parts.length-1;k>=0;k--){
+    const p=parts[k]; p.l-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=0.9; p.vy*=0.9;
+    if(p.l<=0) parts.splice(k,1);
+  }
+  for(let k=shots.length-1;k>=0;k--){ shots[k].l-=dt; if(shots[k].l<=0) shots.splice(k,1); }
+  if(sawBite>0) sawBite-=dt;
+  for(let k=pops.length-1;k>=0;k--){ pops[k].l-=dt; pops[k].y-=dt*26; if(pops[k].l<=0) pops.splice(k,1); }
+
+  saveT-=dt; if(saveT<=0){ saveT=4; save(); }
+  uiT-=dt; if(uiT<=0){ uiT=0.25; drawUI(); }
+}
+
+/* ─── 발사 연출 그리기 ────────────────────────────────────────────────────────────────────────
+ * 축 둘: ① **배에서 칸까지**(이음)는 무기마다 다른 선 — 점선 / 알갱이 / 직각 꺾임 / 휘는 선 / 없음.
+ *        ② **칸에서 일어나는 일**(자국)은 전부 칸 경계에 스냅된 `fillRect` — 점 / 귀퉁이 / 테두리 / 칸 채움.
+ * 단계는 프레임 수가 아니라 진행도 `p`(0→1)로 가른다 — 60Hz 와 120Hz 에서 같은 시간에 같은 그림이 나온다.
+ * 치수는 전부 `cell` 비율 + 1px 바닥. `fxU` = 선 굵기 단위, `fxG` = 칸의 칠해진 변(`paintCell` 과 같은 식).
+ * `fxStat` 는 **마지막 프레임에 실제로 그린 것**을 적는다(검사·계측용): prims = 그리기 호출 수,
+ *   muzzle = 레이저 발사원이 칠한 범위(CSS px, 없으면 null), charge = 충전 표시 중인 줄·단계(없으면 null). */
+let fxU=1, fxG=1;
+/* `fireSeq`·`sawStamp`·`_prevSawA` 는 프레임마다 리셋하지 않는다 — 발사 누적 횟수(세계 문법 A 「돈다」)와
+ * 회전톱 「찍는다」 도장의 0.10초 굳음은 이전 프레임 값을 기억해야 하는 상태다. `zone` 은 이번 프레임에
+ * 실제로 쓴 구역(tier 0 이면 0으로 강제)을 적는다 — `art/drafts/world-fx-motion-20261215.md` 4절. */
+const fxStat = { prims:0, muzzle:null, charge:null, zone:0, fireSeq:{}, sawStamp:null };
+function fxR(x,y,w,h){ if(w>0&&h>0){ ctx.fillRect(x,y,w,h); fxStat.prims++; } }
+const fxX = i => ox + (i%P.cols)*cell, fxY = i => oy + Math.floor(i/P.cols)*cell;
+function fxDot(i){ const d=Math.max(1,Math.round(cell*0.3)), o=Math.floor((fxG-d)/2); fxR(fxX(i)+o, fxY(i)+o, d, d); }
+function fxFill(i){ fxR(fxX(i), fxY(i), fxG, fxG); }
+function fxFrame(x,y,w,h,u){ fxR(x,y,w,u); fxR(x,y+h-u,w,u); fxR(x,y+u,u,h-2*u); fxR(x+w-u,y+u,u,h-2*u); }
+function fxCorners(x,y,w,h,u,a){               // 네 귀퉁이 ㄱ자만
+  fxR(x,y,a,u); fxR(x,y+u,u,a-u); fxR(x+w-a,y,a,u); fxR(x+w-u,y+u,u,a-u);
+  fxR(x,y+h-u,a,u); fxR(x,y+h-a,u,a-u); fxR(x+w-a,y+h-u,a,u); fxR(x+w-u,y+h-a,u,a-u);
+}
+function fxElbow(x0,y0,x1,y1){                 // 직각으로 한 번 꺾이는 경로: 긴 축 먼저
+  ctx.moveTo(x0,y0);
+  if(Math.abs(x1-x0)>=Math.abs(y1-y0)) ctx.lineTo(x1,y0); else ctx.lineTo(x0,y1);
+  ctx.lineTo(x1,y1);
+}
+/* ─── 세계 문법 — 구역(zone) 0~3 마다 「돈다 A · 숨쉰다 B · 찍는다 C」 (`world-fx-motion-20261215` 2·3·4절) ──────────
+ * 색·수명·명중 판정은 그대로다. 바뀌는 건 draw() 안의 **모양**뿐이다. `amp` 는 tier1(칸 6~9px)일 때 0.5,
+ * tier2(≥10px)일 때 1 — 진폭을 절반으로 당긴다. `fxAmp(x,amp)` 는 x 를 1 쪽으로 당긴다(amp=1 이면 그대로). */
+function fxAmp(x, amp){ return 1 + (x-1)*amp; }
+function fxSofP(p){ return p<0.35 ? 1.00-1.14*p : 0.60+0.61*(p-0.35); }   // 2절 B — 먼저 수축, 그다음 팽창
+function fxSeqOf(s){                            // 발사 누적 횟수 — 탄 하나는 정지, 연타가 돈다(2절 A)
+  if(s._fxSeq===undefined){ const fs=fxStat.fireSeq; s._fxSeq = (fs[s.k]=(fs[s.k]||0)+1); }
+  return s._fxSeq;
+}
+function fxRotSq(cx,cy,side,angDeg){            // 중심에서 회전하는 칸 안 각인(2절 A)
+  if(side<=0) return;
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(angDeg*Math.PI/180);
+  ctx.fillRect(-side/2,-side/2,side,side); fxStat.prims++;
+  ctx.restore();
+}
+function fxCornersRot(cx,cy,half,u,a,angDeg){   // 회전하는 ㄱ자 귀퉁이 4개, 스트로크 1회(2절 A 산탄)
+  if(half<=0||a<=0) return;
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(angDeg*Math.PI/180);
+  ctx.lineWidth=Math.max(1,u); ctx.beginPath();
+  for(const sx of [-1,1]) for(const sy of [-1,1]){
+    const px=sx*half, py=sy*half;
+    ctx.moveTo(px-sx*a, py); ctx.lineTo(px, py); ctx.lineTo(px, py-sy*a);
+  }
+  ctx.stroke(); fxStat.prims++;
+  ctx.restore();
+}
+function fxFrameSweep(x,y,w,h,u,frac){          // 둘레가 시계방향으로 ∝frac 만 켜진다(2절 A 연쇄)
+  if(frac<=0) return;
+  const total = 2*(w-u)+2*(h-u);
+  let L = Math.max(0, Math.min(total, frac*total)), seg;
+  seg=Math.min(L,w); fxR(x,y,seg,u); L-=seg; if(L<=0) return;
+  seg=Math.min(L,h-u); fxR(x+w-u,y+u,u,seg); L-=seg; if(L<=0) return;
+  seg=Math.min(L,w-u); fxR(x+w-u-seg,y+h-u,seg,u); L-=seg; if(L<=0) return;
+  seg=Math.min(L,h-2*u); if(seg>0) fxR(x,y+h-u-seg,u,seg);
+}
+function fxRing(cx,cy,r,u){                     // 원진 — 반지름이 음수면 그냥 안 그린다(렌더 검사가 반지름 음수를 던진다)
+  if(r<=0) return;
+  ctx.lineWidth=Math.max(1,u); ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke(); fxStat.prims++;
+}
+/* ─── 레이저 발사원 — 「화면 밖 왼쪽에서 쐈다」 (2026-12-14 토니) ──────────────────────────────────
+ * 레이저는 원래 배에서 안 나간다 — 블록이 제일 많은 줄을 **격자 왼쪽 끝에서** 친다. 기구는 있었고 보여주는 게 없었다.
+ * 구조는 셋이고 테마 어휘가 없다(스킨이 바뀌어도 남는다): **충전**(턱 둘이 그 줄로 좁혀지고 씨앗이 자란다)
+ *   → **발사**(화면 끝에 섬광, 거기서 격자까지 빔 몸통) → **자국**(레일이 화면 끝부터 칸 단위로 물러난다).
+ * 🔑 **격자를 한 화소도 안 먹는다.** 전부 `x < ox-RIM_PAD-1` 에만 칠한다 — 윤곽선 줄 왼쪽에 1px 을 더 띄운다.
+ *   `fxM()` 이 그 선에서 잘라 버리므로 식이 틀려도 넘어가지 못한다. 격자 안의 레이저 그림은 사양 그대로다.
+ * 🔑 **발사원 자체는 안 그린다.** 화면 끝에 잘린 섬광뿐이다 — 전체를 그리면 그 순간 크기가 확정된다.
+ * 🔑 **충전은 예고지 장식이 아니다.** 켜지는 조건 = 「이대로면 `LASER_CHARGE` 초 안에 실제로 쏜다」, 줄 = `laserRow()`(쏠 때와
+ *   같은 함수). 그 사이 블록이 깨져 줄이 바뀌면 턱이 따라 옮겨간다. 여백이 `LASER_MUZZLE_MIN` 보다 좁으면 통째로 생략한다. */
+const LASER_CHARGE = 0.24;                     // 초. 3단계 × 80ms
+const LASER_MUZZLE_MIN = 3;                    // px. 격자 왼쪽 바깥 여백이 이보다 좁으면 발사원을 안 그린다
+let fxMW = 0;                                  // 이번 프레임에 발사원이 쓸 수 있는 폭(px) = 오른쪽 한계
+function fxM(x,y,w,h){
+  if(x+w>fxMW) w=fxMW-x;
+  if(w<=0||h<=0) return;
+  ctx.fillRect(x,y,w,h); fxStat.prims++;
+  const m=fxStat.muzzle;
+  if(!m) fxStat.muzzle={x0:x,y0:y,x1:x+w,y1:y+h};
+  else { if(x<m.x0) m.x0=x; if(y<m.y0) m.y0=y; if(x+w>m.x1) m.x1=x+w; if(y+h>m.y1) m.y1=y+h; }
+}
+function drawFx(){
+  const u = fxU = Math.max(1, Math.round(cell*0.14));
+  const g = fxG = cell-(cell>4?1:0);
+  fxStat.prims=0; fxStat.muzzle=null; fxStat.charge=null;
+  fxMW = ox-RIM_PAD-1; if(fxMW<LASER_MUZZLE_MIN) fxMW=0;
+  ctx.globalAlpha=1; ctx.lineCap='butt'; ctx.lineJoin='miter';
+
+  /* 구역 문법 — `W` 는 01-balance.js 가 쓰는 전역이다, 여기선 읽기만 한다. tier 0(칸 6px 미만)은
+   * 4절 폴백으로 구역을 강제로 0 되돌린다 — 작아서 안 보이는 문법을 그릴 비용만 쓰지 않는다. */
+  const fxTier = cell>=10?2:cell>=6?1:0;
+  const rawZone = typeof W === 'number' ? W : 0;
+  const gz = fxTier===0 ? 0 : rawZone;
+  const amp = fxTier===1 ? 0.5 : 1;             // tier1 = 진폭 절반. C 는 영향 없음
+  fxStat.zone = gz;
+
+  // 탄
+  for(const s of shots){
+    const p = 1 - Math.max(0,s.l)/s.L;
+    if(s.k==='drill'){
+      if(gz===0){
+        /* 점선 팔 + 칸 한가운데 점. 대시가 표적 쪽으로 흐른다(나사산). 원점은 **지금** 배 위치 — 팔은 몸에 붙어 다닌다 */
+        const d=Math.max(2,Math.round(cell*0.3));
+        ctx.strokeStyle=FXC.drill; ctx.lineWidth=Math.max(1,cell*0.12);
+        ctx.setLineDash([d,d]); ctx.lineDashOffset=-p*4*d;
+        ctx.beginPath(); ctx.moveTo(ship.x,ship.y); ctx.lineTo(gx(s.i),gy(s.i)); ctx.stroke(); fxStat.prims++;
+        ctx.setLineDash([]); ctx.lineDashOffset=0;            // 안 돌리면 톱날·배 윤곽이 점선이 된다
+        ctx.fillStyle=FXC.drill; fxDot(s.i);
+      } else if(gz===1){
+        /* A 돈다 — 원호 점선(표적이 하나뿐이라 허용) + 가운데 각인이 발사마다 60° 누적 회전. 탄 하나는 정지 */
+        const tx=gx(s.i), ty=gy(s.i), mx=(ship.x+tx)/2, my=(ship.y+ty)/2;
+        const dx=tx-ship.x, dy=ty-ship.y, len=Math.hypot(dx,dy)||1;
+        const side=Math.sign(Math.sin(fxSeqOf(s)))||1, bulge=amp*cell*0.6;
+        const cxp=mx-dy/len*bulge*side, cyp=my+dx/len*bulge*side;
+        const d=Math.max(2,Math.round(cell*0.3));
+        ctx.strokeStyle=FXC.drill; ctx.lineWidth=Math.max(1,cell*0.12);
+        ctx.setLineDash([d,d]); ctx.lineDashOffset=-p*4*d;
+        ctx.beginPath(); ctx.moveTo(ship.x,ship.y); ctx.quadraticCurveTo(cxp,cyp,tx,ty); ctx.stroke(); fxStat.prims++;
+        ctx.setLineDash([]); ctx.lineDashOffset=0;
+        const theta=(fxSeqOf(s)*60*amp)%360, side2=Math.min(g*0.70, Math.max(1,Math.round(cell*0.3)));
+        ctx.fillStyle=FXC.drill; fxRotSq(tx,ty,side2,theta);
+      } else if(gz===2){
+        /* B 숨쉰다 — 맥동하는 관(굵기 = u*(1+0.6*sin(pπ))) + 점이 s(p) 로 움츠렸다 팽창 */
+        const tx=gx(s.i), ty=gy(s.i);
+        ctx.strokeStyle=FXC.drill; ctx.setLineDash([]);
+        ctx.lineWidth=Math.max(1, u*fxAmp(1+0.6*Math.sin(p*Math.PI), amp));
+        ctx.beginPath(); ctx.moveTo(ship.x,ship.y); ctx.lineTo(tx,ty); ctx.stroke(); fxStat.prims++;
+        const sc=fxAmp(fxSofP(p), amp), d=Math.max(1,Math.round(cell*0.3*sc));
+        ctx.fillStyle=FXC.drill; fxR(Math.round(tx-d/2), Math.round(ty-d/2), d, d);
+      } else {
+        /* C 찍는다 — 고정 점선(흐름 정지) + 점이 처음부터 끝까지 같은 크기. 보간 없음, p>0.85 에 통째로 사라진다 */
+        if(p<=0.85){
+          const tx=gx(s.i), ty=gy(s.i), d=Math.max(2,Math.round(cell*0.3));
+          ctx.strokeStyle=FXC.drill; ctx.lineWidth=Math.max(1,cell*0.12);
+          ctx.setLineDash([d,d]); ctx.lineDashOffset=0;
+          ctx.beginPath(); ctx.moveTo(ship.x,ship.y); ctx.lineTo(tx,ty); ctx.stroke(); fxStat.prims++;
+          ctx.setLineDash([]);
+          ctx.fillStyle=FXC.drill; fxDot(s.i);
+        }
+      }
+    } else if(s.k==='scatter'){
+      /* 알갱이 셋이 벌어지며 날고(선 없음), 맞은 칸에만 귀퉁이가 **동시에** 찍힌다. 빗나간 알갱이는 자국이 없다 */
+      ctx.fillStyle=FXC.scatter;
+      if(gz===0){
+        if(p<0.5){
+          const q=p/0.5, ps=Math.max(1,Math.round(cell*0.28));
+          for(const t of s.pts){
+            const dx=t.tx-s.x, dy=t.ty-s.y, d=Math.hypot(dx,dy)||1, x=s.x+dx*q, y=s.y+dy*q;
+            fxR(Math.round(x-ps/2), Math.round(y-ps/2), ps, ps);
+            if(ps>=2){ const t2=ps-1; fxR(Math.round(x-dx/d*ps-t2/2), Math.round(y-dy/d*ps-t2/2), t2, t2); }   // 꼬리는 사각형 하나까지 — 더 길면 궤적이 된다(2.3)
+          }
+        } else {
+          const a=Math.max(u+(g>=5?1:0), Math.round(cell*0.3));
+          for(const t of s.pts) if(t.i>=0) fxCorners(fxX(t.i), fxY(t.i), g, g, u, a);
+        }
+      } else if(gz===1){
+        /* A 돈다 — 알갱이가 나선으로 벌어진다 + 귀퉁이 4점이 변 중점→귀퉁이로 45° 회전 */
+        if(p<0.5){
+          const q=p/0.5, ps=Math.max(1,Math.round(cell*0.28));
+          const spin=150*amp*(1-q)*Math.PI/180, cosA=Math.cos(spin), sinA=Math.sin(spin);
+          for(const t of s.pts){
+            const dx0=t.tx-s.x, dy0=t.ty-s.y;
+            const dx=dx0*cosA-dy0*sinA, dy=dx0*sinA+dy0*cosA;
+            const d=Math.hypot(dx,dy)||1, x=s.x+dx*q, y=s.y+dy*q;
+            fxR(Math.round(x-ps/2), Math.round(y-ps/2), ps, ps);
+            if(ps>=2){ const t2=ps-1; fxR(Math.round(x-dx/d*ps-t2/2), Math.round(y-dy/d*ps-t2/2), t2, t2); }
+          }
+        } else {
+          ctx.strokeStyle=FXC.scatter;
+          const a=Math.max(u+(g>=5?1:0), Math.round(cell*0.3));
+          for(const t of s.pts) if(t.i>=0) fxCornersRot(fxX(t.i)+g/2, fxY(t.i)+g/2, g/2, u, a, 45*amp);
+        }
+      } else if(gz===2){
+        /* B 숨쉰다 — 알갱이가 포자처럼 커지며(1→3px) 난다 + 귀퉁이가 안쪽에 모였다 벌어진다 */
+        if(p<0.5){
+          const q=p/0.5, ps=Math.max(1,Math.round(1+2*q*amp));
+          for(const t of s.pts){
+            const dx=t.tx-s.x, dy=t.ty-s.y, x=s.x+dx*q, y=s.y+dy*q;
+            fxR(Math.round(x-ps/2), Math.round(y-ps/2), ps, ps);
+          }
+        } else {
+          const q2=Math.max(0,Math.min(1,(p-0.5)/0.5)), openness=1-(1-q2)*amp;
+          const aFull=Math.max(u+(g>=5?1:0), Math.round(cell*0.3)), a=Math.max(1,Math.round(aFull*openness));
+          for(const t of s.pts) if(t.i>=0) fxCorners(fxX(t.i), fxY(t.i), g, g, u, a);
+        }
+      } else {
+        /* C 찍는다 — 비행 없음. 세 칸에 귀퉁이가 동시 즉시. 빗나간 것은 빈 칸에 빗금 1개 */
+        if(p<=0.85){
+          ctx.strokeStyle=FXC.scatter; ctx.lineWidth=u;
+          const a=Math.max(u+(g>=5?1:0), Math.round(cell*0.3));
+          for(const t of s.pts){
+            if(t.i>=0){ fxCorners(fxX(t.i), fxY(t.i), g, g, u, a); }
+            else {
+              const cxk=Math.floor((t.tx-ox)/cell), cyk=Math.floor((t.ty-oy)/cell);
+              const X=ox+cxk*cell, Y2=oy+cyk*cell;
+              ctx.beginPath(); ctx.moveTo(X+u, Y2+u); ctx.lineTo(X+g-u, Y2+g-u); ctx.stroke(); fxStat.prims++;
+            }
+          }
+        }
+      }
+    } else if(s.k==='chain'){
+      /* 구간 k 는 p ∈ [0.23k, 0.23k+0.54) 동안만 산다 → 머리가 칸에서 칸으로 **차례로** 달린다. 직각 꺾임 = 격자를 타고 흐른다 */
+      ctx.strokeStyle=FXC.chain; ctx.fillStyle=FXC.chain; ctx.lineWidth=u;
+      if(gz===3){
+        /* C 찍는다 — 세 홉 동시 전부, 차례 없음, 보간 없음 */
+        if(p<=0.85){
+          let px=s.x, py=s.y, prev=-1;
+          for(let k=0;k<s.cells.length;k++){
+            const i=s.cells[k], tx=gx(i), ty=gy(i);
+            if(i!==prev){ ctx.beginPath(); fxElbow(px,py,tx,ty); ctx.stroke(); fxStat.prims++; }
+            fxFrame(fxX(i), fxY(i), g, g, u);
+            px=tx; py=ty; prev=i;
+          }
+        }
+      } else {
+        let px=s.x, py=s.y, prev=-1;
+        for(let k=0;k<s.cells.length;k++){
+          const i=s.cells[k], tx=gx(i), ty=gy(i), a=k*0.23;
+          if(p>=a && p<a+0.54){
+            const lp=Math.max(0,Math.min(1,(p-a)/0.54));
+            ctx.lineWidth = gz===2 ? Math.max(1, u*fxAmp(1+Math.sin(lp*Math.PI), amp)) : u;
+            if(i!==prev){ ctx.beginPath(); fxElbow(px,py,tx,ty); ctx.stroke(); fxStat.prims++; }   // 같은 칸 재타격이면 이음선 생략
+            if(gz===1){
+              /* A 돈다 — 원호 금지(판정 칸이 정해져 있다). 테두리가 시계방향으로 그려진다(둘레 ∝ p) */
+              fxFrameSweep(fxX(i), fxY(i), g, g, u, lp);
+            } else if(gz===2){
+              /* B 숨쉰다 — 마디마다 부풀었다 꺼진다(선 굵기는 위에서) + 테두리가 한 겹 수축 후 복귀 */
+              const shrink=Math.round(u*amp*Math.sin(lp*Math.PI)), gg=Math.max(1,g-2*shrink);
+              fxFrame(fxX(i)+shrink, fxY(i)+shrink, gg, gg, u);
+            } else {
+              fxFrame(fxX(i), fxY(i), g, g, u);
+            }
+          }
+          px=tx; py=ty; prev=i;
+        }
+      }
+    } else if(s.k==='mortar'){
+      /* 휘는 선 한 번(66ms) + 맞은 칸이 **칸 모양 그대로** 켜진다(틈은 남는다) → 3×3 바깥 귀퉁이만 남는다. 빈 자리면 점 하나(불발) */
+      const x=s.i%P.cols, y=(s.i-x)/P.cols, tx=gx(s.i), ty=gy(s.i);
+      ctx.strokeStyle=FXC.mortar; ctx.fillStyle=FXC.mortar;
+      if(gz===0){
+        if(p<0.3){
+          const lift=Math.min(Math.hypot(tx-s.x,ty-s.y)*0.22, cell*5);
+          ctx.lineWidth=Math.max(1,cell*0.16);
+          ctx.beginPath(); ctx.moveTo(s.x,s.y); ctx.quadraticCurveTo((s.x+tx)/2,(s.y+ty)/2-lift,tx,ty); ctx.stroke(); fxStat.prims++;
+          if(s.live.length){ for(const c of s.live) fxFill(c); } else fxDot(s.i);
+        } else if(s.live.length){
+          const W=3*cell-(cell>4?1:0);
+          fxCorners(ox+(x-1)*cell, oy+(y-1)*cell, W, W, u, Math.max(u+1,Math.round(cell*0.6)));
+        }
+      } else if(gz===1){
+        /* A 돈다 — 선이 낙하하는 원진 + 착탄 원진 반지름 ∝ p → 귀퉁이 */
+        if(p<0.3){
+          const q=p/0.3, fx0=s.x+(tx-s.x)*q, fy0=s.y+(ty-s.y)*q, r=Math.max(0.5, amp*cell*1.2*(1-q));
+          fxRing(fx0, fy0, r, u);
+          if(s.live.length){ for(const c of s.live) fxFill(c); } else fxDot(s.i);
+        } else {
+          const q2=(p-0.3)/0.7, r=Math.max(0.5, amp*cell*1.4*q2);
+          fxRing(tx, ty, r, u);
+          if(s.live.length){
+            const W=3*cell-(cell>4?1:0);
+            fxCorners(ox+(x-1)*cell, oy+(y-1)*cell, W, W, u, Math.max(u+1,Math.round(cell*0.6)));
+          }
+        }
+      } else if(gz===2){
+        /* B 숨쉰다 — 휘는 선 유지 + 3×3 이 함께 수축(p<0.4) 후 터짐 → 귀퉁이 */
+        if(p<0.4){
+          const lift=Math.min(Math.hypot(tx-s.x,ty-s.y)*0.22, cell*5);
+          ctx.lineWidth=Math.max(1,cell*0.16);
+          ctx.beginPath(); ctx.moveTo(s.x,s.y); ctx.quadraticCurveTo((s.x+tx)/2,(s.y+ty)/2-lift,tx,ty); ctx.stroke(); fxStat.prims++;
+          const q=p/0.4, scale=fxAmp(1-0.35*q, amp);
+          if(s.live.length){
+            for(const c of s.live){
+              const sz=Math.max(1,Math.round(g*scale));
+              fxR(Math.round(fxX(c)+(g-sz)/2), Math.round(fxY(c)+(g-sz)/2), sz, sz);
+            }
+          } else fxDot(s.i);
+        } else if(s.live.length){
+          const W=3*cell-(cell>4?1:0);
+          fxCorners(ox+(x-1)*cell, oy+(y-1)*cell, W, W, u, Math.max(u+1,Math.round(cell*0.6)));
+        }
+      } else {
+        /* C 찍는다 — 선 없음. 3×3 이 즉시 칸 모양 그대로 → 굳음 → 귀퉁이. 보간 없음, p>0.85 에 사라진다 */
+        if(p<0.15){
+          if(s.live.length){ for(const c of s.live) fxR(fxX(c)+1, fxY(c)+1, Math.max(1,g-2), Math.max(1,g-2)); } else fxDot(s.i);
+        } else if(p<0.85 && s.live.length){
+          const W=3*cell-(cell>4?1:0);
+          fxCorners(ox+(x-1)*cell, oy+(y-1)*cell, W, W, u, Math.max(u+1,Math.round(cell*0.6)));
+        }
+      }
+    } else if(s.k==='laser'){
+      /* 그 줄의 블록만 칸 모양 그대로 켜지고(60ms), 위아래 레일이 왼쪽부터 칸 단위로 물러난다.
+       * 레일은 u=1 일 때 칸 사이 **틈 줄 위**에만 놓인다(`Y-1` = 윗줄의 틈, `Y+cell-1` = 이 줄의 틈). */
+      ctx.fillStyle=FXC.laser;
+      const Y=oy+s.row*cell, n=s.hi-s.lo+1;
+      const nOut = fxMW ? Math.ceil(fxMW/cell) : 0;         // 격자 밖 몸통의 길이(칸 단위) — 꼬리가 거기서부터 물러난다
+      let t=-1;
+      if(gz===3){
+        /* C 찍는다 — 레일 안 물러난다. 줄 전체가 한 번에 켜지고 그대로 굳는다 */
+        if(p<=0.85){
+          for(const x of s.live) fxR(ox+x*cell+1, Y+1, Math.max(1,g-2), Math.max(1,g-2));
+          const X0=ox+s.lo*cell, X1=ox+(s.hi+1)*cell-(cell>4?1:0);
+          if(cell>4){ fxR(X0, Y-1, X1-X0, u); fxR(X0, Y+cell-u, X1-X0, u); }
+          else { fxR(X0, Y, X1-X0, 1); if(cell>=4) fxR(X0, Y+cell-1, X1-X0, 1); }
+        }
+      } else {
+        if(p<0.3){
+          if(gz===1){
+            /* A 돈다 — 원호 금지(안 맞는 칸을 훑어 보인다). 맞은 칸의 각인이 왼쪽부터 60°씩 어긋나게 켜진다 */
+            s.live.forEach((x,idx)=>{
+              const side=Math.min(g*0.70, Math.max(1,Math.round(cell*0.5)));
+              fxRotSq(ox+x*cell+g/2, Y+g/2, side, idx*60*amp);
+            });
+          } else { for(const x of s.live) fxR(ox+x*cell, Y, g, g); }
+        } else t = Math.floor((nOut+n)*(p-0.3)/0.7);
+        const X0=ox+(s.lo+Math.max(0,t-nOut))*cell, X1=ox+(s.hi+1)*cell-(cell>4?1:0);
+        const ru = gz===2 ? Math.max(1, Math.round(u*fxAmp(fxSofP(p), amp))) : u;   // B 숨쉰다 — 레일 두께가 한 번 수축했다 늘어난다
+        if(cell>4){ fxR(X0, Y-1, X1-X0, ru); fxR(X0, Y+cell-ru, X1-X0, ru); }
+        else { fxR(X0, Y, X1-X0, 1); if(cell>=4) fxR(X0, Y+cell-1, X1-X0, 1); }
+      }
+      if(fxMW){                                             // 격자 밖 — 여기엔 지킬 칸 경계가 없다
+        const bt=cell>4?Y-1:Y, bh=cell>4?cell+1:cell;       // 빔이 차지하는 띠 = 레일 바깥선 사이
+        if(t<0){                                            // 발사: 화면 끝에 잘린 섬광 + 격자까지 꽉 찬 몸통
+          const fh=Math.max(2,Math.round(cell*0.5));
+          fxM(0, bt-fh, Math.max(3,Math.round(cell*1.5)), bh+2*fh);
+          fxM(0, bt, fxMW, bh);
+        } else if(t<nOut){                                  // 자국: 몸통은 꺼지고 레일만 남아 화면 끝부터 물러난다
+          const x0=t*cell;
+          if(cell>4){ fxM(x0, Y-1, fxMW-x0, u); fxM(x0, Y+cell-u, fxMW-x0, u); }
+          else { fxM(x0, Y, fxMW-x0, 1); if(cell>=4) fxM(x0, Y+cell-1, fxMW-x0, 1); }
+        }
+      }
+    }
+  }
+
+  // 레이저 충전 — 발사 직전 `LASER_CHARGE` 초. 탄이 아니라 쿨다운에서 읽는다(쏘기 전이라 엔트리가 없다)
+  if(fxMW && !cleared && !failed && cool.laser>0 && cool.laser<=LASER_CHARGE && S.slots.indexOf('laser')>=0){
+    const t = laserRow();
+    if(t){
+      const st = Math.min(2, Math.floor((1-cool.laser/LASER_CHARGE)*3));      // 0 → 1 → 2
+      const Y=oy+t.y*cell, bt=cell>4?Y-1:Y, bh=cell>4?cell+1:cell;
+      const jo=(2-st)*Math.max(2,Math.round(cell*0.5)), jl=Math.max(3,Math.round(cell*1.5));
+      const sd=Math.max(1,Math.round(bh*(st+1)/3));
+      ctx.fillStyle=FXC.laser;
+      fxM(0, bt-jo, jl, u); fxM(0, bt+bh-u+jo, jl, u);                        // 턱 둘 — 마지막 단계에 레일 자리와 겹친다
+      fxM(0, bt+Math.floor((bh-sd)/2), sd, sd);                               // 씨앗
+      fxStat.charge={row:t.y, stage:st};
+    }
+  }
+
+  // 톱날 — 톱니 다각형이 자전한다. **이 틱에 실제로 블록을 물었을 때만** 밝고 굵다(헛도는 70%와 갈린다).
+  // 깎이는 자리에는 아무것도 안 얹는다 — 거긴 블록이 어두워지는 것(체력=알파)이 이미 말하고 있다. 속도는 상수다(1.1).
+  if(S.slots.indexOf('saw')>=0){
+    const r=cell*3.4, bx=ship.x+Math.cos(sawA)*r, by=ship.y+Math.sin(sawA)*r;
+    const tier = cell>=10?2:cell>=6?1:0, N=[4,6,8][tier], Ro=cell*1.3, Ri=Ro*[0.55,0.70,0.76][tier];
+    const bite = sawBite>0, phi=sawA*2.5, st=Math.PI*2/N;
+    const pulse = gz===2 ? 1+0.08*amp*Math.sin((sawA/9)*(Math.PI*2/0.8)) : 1;   // B 숨쉰다 — 상시 연출이라 연출 수명이 아니라 벽시계 시간(0.8초 주기)으로 맥동한다
+    const RoD=Ro*pulse, RiD=Ri*pulse;
+    ctx.strokeStyle = bite?FXC.sawBite:FXC.sawIdle; ctx.lineWidth = bite?u+1:u;
+    ctx.beginPath();
+    for(let k=0;k<N;k++){                                   // 급하게 떨어지고 완만하게 올라오는 톱니 — 도는 방향이 읽힌다
+      const a=phi+k*st, b=a+st*0.28;
+      const ax=bx+Math.cos(a)*RoD, ay=by+Math.sin(a)*RoD;
+      if(k===0) ctx.moveTo(ax,ay); else ctx.lineTo(ax,ay);
+      ctx.lineTo(bx+Math.cos(b)*RiD, by+Math.sin(b)*RiD);
+    }
+    ctx.closePath(); ctx.stroke(); fxStat.prims++;
+
+    if(gz===1){
+      // A 돈다 — 고리 위에 룬 점 6개. 도는 게 보이라고 찍는 점이지, 무엇을 가리키는 표시가 아니다(아래 주석)
+      const RN=6, rr=Math.max(1,Math.round(cell*0.09));
+      for(let k=0;k<RN;k++){
+        /* 🔴 「물 때 한 룬이 밝아진다」는 없앤다 (TG-08 판정 `2cd1630`) — 회전톱은 무기 하나인데
+         * 룬 여섯에 「무기 6종」을 얹어서 밝아지는 룬이 **아무것도 안 가리키고 있었다.**
+         * 안 가리키는 강조는 규칙집 1.1, 가리키게 만들어도 자동 발사라 할 행동이 없어 1.4 에 걸린다.
+         * 룬의 진짜 일은 **고리가 돌고 있음을 보이게 하는 것**이고(매끄러운 고리는 돌아도 안 돌아 보인다)
+         * 그건 위치만으로 된다. 물고 있는 건 고리 자체가 `bite` 색·두께로 이미 말한다. */
+        const ra=phi+k*(Math.PI*2/RN);
+        ctx.fillStyle = FXC.sawIdle;
+        fxR(Math.round(bx+Math.cos(ra)*Ro-rr/2), Math.round(by+Math.sin(ra)*Ro-rr/2), rr, rr);
+      }
+    } else if(gz===3){
+      // C 찍는다 — 공전은 그대로 두고, 문 칸에 도장 사각형이 찍혀 0.10초 굳는다(보간 없음)
+      const dtEst = fxStat._prevSawA!==undefined ? Math.max(0,(sawA-fxStat._prevSawA)/9) : 0;
+      fxStat._prevSawA = sawA;
+      const cxi=Math.floor((bx-ox)/cell), cyi=Math.floor((by-oy)/cell);
+      if(bite) fxStat.sawStamp = {cxi, cyi, life:0.10};
+      else if(fxStat.sawStamp){ fxStat.sawStamp.life -= dtEst; if(fxStat.sawStamp.life<=0) fxStat.sawStamp=null; }
+      const st2=fxStat.sawStamp;
+      if(st2 && st2.cxi>=0 && st2.cxi<P.cols && st2.cyi>=0 && st2.cyi<P.rows){
+        const sx=Math.max(1,Math.round(g*0.5)-2);
+        ctx.fillStyle=FXC.sawBite;
+        fxR(ox+st2.cxi*cell+Math.floor((g-sx)/2), oy+st2.cyi*cell+Math.floor((g-sx)/2), sx, sx);
+      }
+    }
+  }
+}
+
+function draw(){
+  ctx.clearRect(0,0,VW,VH);
+
+  // 바뀐 칸만 뒷판에 다시 칠한다
+  if(dirty.length){
+    /* 한 프레임에 같은 칸이 여러 번 들어온다(여러 무기가 같은 칸을 치고, 깨진 칸의 이웃이 겹친다) — 칸당 한 번만 칠한다.
+     * 칠하는 건 **지금 상태**라 몇 번을 칠해도 결과가 같다. */
+    if(dseen.length < P.type.length) dseen = new Uint32Array(P.type.length);
+    dtick++;
+    for(let k=0;k<dirty.length;k++){
+      const i=dirty[k];
+      if(dseen[i]===dtick) continue;
+      dseen[i]=dtick; paintCell(i);
+    }
+    dirty.length=0;
+  }
+  ctx.drawImage(layer, ox-RIM_PAD, oy-RIM_PAD, P.cols*cell+RIM_PAD, P.rows*cell+RIM_PAD);
+
+  drawFx();   // 탄 · 톱날 · 레이저 발사원
+
+  // 배 — MK-I 드릴러. 와이어프레임 삼각형(커서 모양)을 2026-12-14 토니 지시로 교체했다.
+  {
+    const s = Math.max(5, cell*1.0), tier = cell>=10 ? 2 : cell>=6 ? 1 : 0, mat = frameMat();
+    ctx.save(); ctx.translate(ship.x,ship.y); ctx.rotate(ship.a);
+    shipPoly(ctx, s, BOARD_TAIL, tier===0 ? SHIP_PAL.f : SHIP_PAL.t);
+    shipPoly(ctx, s, BOARD_BELL, tier===0 ? SHIP_PAL.f : SHIP_PAL.fl);
+    shipPoly(ctx, s, BOARD_BODY, SHIP_PAL.f);
+    if(tier===2){
+      /* 재질 — 평면은 앞 어깨 하이라이트만, 금속은 뒤쪽 어두운 띠가 더 붙는다(`FRAME_MAT`). 두께는 `s` 비율 + 1px 바닥 */
+      if(mat.hi){ const k = Math.max(0.12, 1.5/s);
+        for(const m of [1,-1]) shipPoly(ctx, s, [[-0.53,0.55*m],[-0.16,0.55*m],[0.12,0.40*m],[0.30,0.40*m],[0.30,(0.40-k)*m],[0.12,(0.40-k)*m],[-0.16,(0.55-k)*m],[-0.53,(0.55-k)*m]], SHIP_PAL.fh); }
+      if(mat.lo){ const w = Math.max(0.10, 1/s);
+        shipPoly(ctx, s, [[-0.58,-0.50],[-0.58+w,-0.50],[-0.58+w,0.50],[-0.58,0.50]], SHIP_PAL.fl); }
+    }
+    shipPoly(ctx, s, BOARD_NOSE, SHIP_PAL.d);
+    if(tier>0){
+      /* 목 띠와 홈 — 드릴을 선체에서 떼어내는 건 색이 아니라 이 어두운 줄이다(`d` 와 `f` 는 휘도가 붙어 있다) */
+      const w = Math.max(0.07, 1/s);
+      shipPoly(ctx, s, BOARD_NECK, SHIP_PAL.fl);
+      shipPoly(ctx, s, noseBand(0.47, w), SHIP_PAL.fl);
+      if(tier===2) shipPoly(ctx, s, noseBand(0.64, w), SHIP_PAL.fl);
+    }
+    shipPoly(ctx, s, BOARD_CAN,  canopyColor());   // 도색은 보드 위에서도 같은 색이다 — 두 자리가 다른 배로 보이면 실패다
+    if(tier===2) shipPoly(ctx, s, BOARD_CORE, coreGlow());
+    ctx.restore();
+  }
+
+  // 파편
+  for(const p of parts){
+    ctx.fillStyle=p.c; ctx.globalAlpha=Math.max(0,p.l*2.2);
+    ctx.fillRect(p.x-1.4,p.y-1.4,2.8,2.8);
+  }
+  ctx.globalAlpha=1;
+
+  // 떠오르는 글자
+  ctx.font='bold 11px ui-monospace,monospace'; ctx.textAlign='center';
+  for(const p of pops){
+    ctx.fillStyle=p.c; ctx.globalAlpha=Math.max(0,Math.min(1,p.l));
+    ctx.fillText(p.v,p.x,p.y);
+  }
+  ctx.globalAlpha=1; ctx.textAlign='left';
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   13. UI
+   ═══════════════════════════════════════════════════════════════ */
+let uiT=0;
+const $=id=>document.getElementById(id);
+function toast(t){
+  const el=$('toast'); el.textContent=t; el.classList.add('on');
+  clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'), 3200);
+}
+
+function drawUI(){
+  $('cr').textContent = fmt(S.cr)+' CR';
+  let dps=0; for(const id of S.slots) if(id) dps += wDmg(id)*affOf(id);
+  $('crs').textContent = '파괴력 '+fmt(dps)+'/s';
+  // 0 이어도 숨기지 않는다. 숨기면 「생겼다 사라지는 것」이 되어 다시 알림이 된다.
+  // 아이콘을 안 붙인다(TG-08 판정): 가운데 세 줄은 「이름+숫자」 가족이고
+  // 형제 줄 `파괴력 3/s`엔 표식이 없다. 색 이모지는 이 UI에서 전부 칩·버튼 안에 있다.
+  $('frag').textContent = fmt(S.frag)+' 조각';
+  if(!P) return;
+  $('pname').textContent = P.def.n;
+  $('prog').textContent = fmt(P.total-P.left)+' / '+fmt(P.total);
+  $('goal').textContent = cleared?'✔ 완료':failed?'✖ 실패':goalText();
+
+  /* 🔴 격자 위 상성 글자(`#affin`)는 **뺐다** (TG-08 판정, 2026-12-14). 이유 셋:
+   *   ① 출격 카드 상성 줄과 **중복**이다
+   *   ② 여기선 `회전톱 ×2.4` 꼴로 **배수만** 띄워서 「배수 단독 표기 금지」를 **그 자체로 어긴다**
+   *      — 카드판은 `×2.4  546 → 1,351` 로 적용 결과를 같이 띄운다
+   *   ③ 상성은 **행성 전체 속성**이라 격자 위에 **가리킬 칸이 없다**
+   * ⚠️ 남은 구멍: 카드는 (a')(b') 일 때만 뜨므로, **이미 맞는 무기를 끼고 있으면 상성을 볼 자리가 없다.**
+   *   「할 행동이 없는 정보는 안 띄운다」와 맞는 처리지만, 보고 싶으면 **호출 시트**에서 보면 된다(플레이어가 연다). */
+
+  drawMini();
+  drawSlots();
+  drawList();
+  $('aNext').textContent = cleared ? '다음 행성 ▶' : '다음 행성';
+  $('aNext').classList.toggle('hot', cleared);
+}
+
+function drawMini(){
+  if(!P) return;
+  mctx.clearRect(0,0,54,54);
+  const sx=50/P.cols, sy=50/P.rows, s=Math.min(sx,sy);
+  const dx=(54-P.cols*s)/2, dy=(54-P.rows*s)/2;
+  for(let y=0;y<P.rows;y++) for(let x=0;x<P.cols;x++){
+    const t=P.type[y*P.cols+x]; if(t===EMPTY) continue;
+    mctx.fillStyle = palOf(t).map;
+    mctx.fillRect(dx+x*s, dy+y*s, Math.max(1,s), Math.max(1,s));
+  }
+}
+
+function drawSlots(){
+  const el=$('slots'); const n=slotCount();
+  let h='';
+  for(let k=0;k<BAL.slotsMax;k++){
+    if(k>=n){ h+='<div class="slot lock">🔒</div>'; continue; }
+    const id=S.slots[k];
+    if(!id){ h+='<div class="slot" data-s="'+k+'">+</div>'; continue; }
+    const w=WBY[id];
+    h+='<div class="slot on" data-s="'+k+'">'+w.ic+'<div class="lv">'+(S.lv[id]||0)+'</div></div>';
+  }
+  el.innerHTML=h;
+}
+
+function drawList(){
+  const el=$('wlist');
+  let h='';
+  for(const w of WEAPONS){
+    const owned = S.own.indexOf(w.id)>=0;
+    const lv = S.lv[w.id]||0;
+    const a = affOf(w.id);
+    const eq = S.slots.indexOf(w.id)>=0;
+    if(!owned){
+      const c = wUnlockCost(w.id);
+      const can = S.cr>=c;
+      h+='<div class="w"><div class="wi">'+w.ic+'</div><div class="wm">'
+       + '<div class="wn">'+w.name+' <span style="color:var(--dim);font-weight:400">잠김</span></div>'
+       + '<div class="wd">'+w.desc+'</div></div>'
+       + '<button class="wb '+(can?'lk':'no')+'" data-u="'+w.id+'">해제<br>'+fmt(c)+' CR</button></div>';
+      continue;
+    }
+    const c = wCost(w.id);
+    const can = S.cr>=c;
+    const d = wDmg(w.id)*a;
+    /* 미장착 무기는 피해에 1도 기여하지 않는다(953행) — 「지금 사라」 신호를 그리면
+       플레이어 돈을 버리게 만든다(실측 35~38%). 차오름·상성 반전은 장착된 것에만 그린다. */
+    h+='<div class="w'+(eq&&a>1?' aff':'')+(eq?'':' bench')+'">'
+     + (eq?'<div class="wbar" style="width:'+Math.min(100,(S.cr/c*100))+'%"></div>':'')
+     + '<div class="wi">'+w.ic+'</div><div class="wm">'
+     + '<div class="wn">'+w.name+' <span style="color:var(--dim);font-weight:400">Lv.'+lv+'</span>'
+     + (a>1?'<span class="tag">×'+a.toFixed(1)+'</span>':'')
+     + (eq?'<span class="tag" style="color:var(--gold);border-color:#4a3a1c">장착</span>':'')
+     + '</div><div class="wd">파괴력 '+fmt(d)+'/s</div></div>'
+     + '<button class="wb '+(can?'':'no')+'" data-b="'+w.id+'">강화 +1<br>'+fmt(c)+' CR</button></div>';
+  }
+  el.innerHTML=h;
+}
+
+/* 클릭 처리 — 목록을 다시 그려도 살아남게 위임으로 받는다. */
+$('card').onclick = sheetOpen;     // 카드를 누르면 호출 시트가 열린다(자동 확정은 4초).
+$('wlist').addEventListener('click', e=>{
+  const bu=e.target.closest('[data-u]'), bb=e.target.closest('[data-b]');
+  if(bu){
+    const id=bu.getAttribute('data-u'), c=wUnlockCost(id);
+    if(S.cr<c){ toast('크레딧이 '+fmt(c-S.cr)+' 모자라다'); return; }
+    S.cr-=c; S.own.push(id); S.lv[id]=1;
+    const k=S.slots.indexOf(null);
+    if(k>=0 && k<slotCount()) S.slots[k]=id;
+    save(); drawUI(); toast(WBY[id].name+' 해제');
+    cardMaybe();          // (a') 보유가 늘어 벤치가 새로 생겼나
+  } else if(bb){
+    const id=bb.getAttribute('data-b'), c=wCost(id);
+    if(S.cr<c){ toast('크레딧이 '+fmt(c-S.cr)+' 모자라다'); return; }
+    S.cr-=c; S.lv[id]=(S.lv[id]||0)+1; save(); drawUI();
+  }
+});
+
+/* 슬롯 — 누르면 장착할 무기를 고른다. */
+let pickSlot=-1;
+$('slots').addEventListener('click', e=>{
+  const s=e.target.closest('[data-s]'); if(!s) return;
+  pickSlot = +s.getAttribute('data-s');
+  const own=S.own;
+  let h='<div class="card"><p>'+(pickSlot+1)+'번 슬롯에 넣을 무기를 고른다. 슬롯은 환생으로 늘린다.</p></div>';
+  for(const id of own){
+    const w=WBY[id], a=affOf(id);
+    h+='<div class="pl" data-pick="'+id+'"><div class="m"><div class="n">'+w.ic+' '+w.name
+     + (a>1?' <span style="color:var(--ok)">×'+a.toFixed(1)+'</span>':'')+'</div>'
+     + '<div class="g">Lv.'+(S.lv[id]||0)+' · 파괴력 '+fmt(wDmg(id)*a)+'/s</div></div></div>';
+  }
+  h+='<div class="pl" data-pick=""><div class="m"><div class="n">비우기</div></div></div>';
+  openOv('슬롯 '+(pickSlot+1), h);
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   14. 겹쳐 뜨는 창
+   ═══════════════════════════════════════════════════════════════ */
+function openOv(title, html){
+  $('ovt').textContent=title; $('ovb').innerHTML=html; $('ov').classList.add('on');
+}
+function closeOv(){ $('ov').classList.remove('on'); pickSlot=-1; shopNew={}; }
+$('ovx').onclick=closeOv;
+
+$('ovb').addEventListener('click', e=>{
+  if(e.target.closest('#sheetGo')){ closeOv(); return; }
+  const te=e.target.closest('[data-eq]');
+  if(te){ sheetEquip(te.getAttribute('data-eq')); return; }
+  const pk=e.target.closest('[data-pick]');
+  if(pk && pickSlot>=0){
+    const id=pk.getAttribute('data-pick');
+    if(id){
+      const was=S.slots.indexOf(id);
+      if(was>=0) S.slots[was]=null;
+    }
+    S.slots[pickSlot]= id||null;
+    save(); closeOv(); drawUI(); return;
+  }
+  const pl=e.target.closest('[data-go]');
+  if(pl){ const i=+pl.getAttribute('data-go'); closeOv(); go(i); return; }
+  const pk2=e.target.closest('[data-perk]');
+  if(pk2){ buyPerk(pk2.getAttribute('data-perk')); return; }
+  if(e.target.closest('#doPrestige')){ doPrestige(); return; }
+  if(e.target.closest('#buyGrade')){ buyGrade(); return; }
+  const pp=e.target.closest('[data-part]');
+  if(pp){ buyPart(pp.getAttribute('data-part')); return; }
+  const pt=e.target.closest('[data-paint]');
+  if(pt){ pickPaint(pt.getAttribute('data-paint')); return; }
+});
+$('aShop').onclick = shopOpen;
+
+/* 행성 목록 */
+$('bMenu').onclick=()=>{
+  let h='<div class="card"><p>아직 못 깬 행성도 들어갈 수 있다. 막히면 무기를 키우고 다시 온다.</p></div>';
+  const max = Math.max(S.best+2, 12);
+  for(let i=0;i<max;i++){
+    const d=planetDef(i);
+    const done=S.cleared[i];
+    h+='<div class="pl'+(done?' done':'')+'" data-go="'+i+'">'
+     + '<canvas width="38" height="38" data-th="'+i+'"></canvas>'
+     + '<div class="m"><div class="n">'+(i+1)+'. '+d.n+(done?' ✔':'')+'</div>'
+     + '<div class="g">'+d.sub+'</div>'
+     + '<div class="g" style="color:var(--gold)">'+goalLabel(d.goal)+'</div></div></div>';
+  }
+  openOv('행성', h);
+  // 미리보기 그림. 모양이 보여야 "뭐가 다른지"를 고르는 재미가 생긴다.
+  document.querySelectorAll('[data-th]').forEach(c=>{
+    const i=+c.getAttribute('data-th');
+    const p=buildPlanet(i), g=c.getContext('2d');
+    const s=Math.min(34/p.cols,34/p.rows), dx=(38-p.cols*s)/2, dy=(38-p.rows*s)/2;
+    for(let y=0;y<p.rows;y++) for(let x=0;x<p.cols;x++){
+      const t=p.type[y*p.cols+x]; if(t===EMPTY) continue;
+      g.fillStyle = palOf(t).map;
+      g.fillRect(dx+x*s,dy+y*s,Math.max(1,s),Math.max(1,s));
+    }
+  });
+};
+function goalLabel(g){
+  if(g.t==='clear') return '목표 · 전부 캐기';
+  if(g.t==='core')  return '목표 · 코어 파괴'+(g.sec?' ('+g.sec+'초)':'');
+  if(g.t==='timed') return '목표 · '+g.sec+'초 안에 '+Math.round(g.pct*100)+'%';
+  if(g.t==='chain') return '목표 · 연쇄 '+g.n+'회';
+  return '';
+}
+
+/* 환생 */
+// 이번 판에서 얼마나 깊이 내려갔는가만 보상한다. 전역 최고기록으로 계산하면
+// 환생 버튼을 연타해서 ⊕를 무한히 만들 수 있다.
+function ppGain(){
+  // 지금까지 깬 행성 깊이가 보상이다. 크레딧으로 계산하면 숫자가 터진다.
+  const d = S.runBest||0;
+  if(d<2) return 0;
+  return Math.floor(Math.pow(d,1.55));
+}
+const PERKS=[
+  {k:'slot', n:'무기 슬롯 +1', d:'동시에 쓰는 무기를 하나 더. 최대 6개.',
+   c:l=>Math.ceil(40*Math.pow(3.1,l)), max:()=>BAL.slotsMax-BAL.slotsStart,
+   v:l=>BAL.slotsStart+l+'개'},
+  {k:'dmg',  n:'전체 피해 +22%', d:'모든 무기에 곱으로 붙는다.',
+   c:l=>Math.ceil(8*Math.pow(1.55,l)), max:()=>99, v:l=>'×'+(1+l*0.22).toFixed(2)},
+  {k:'cr',   n:'블록당 크레딧 +30%', d:'캐는 모든 블록에 곱으로 붙는다.',
+   c:l=>Math.ceil(10*Math.pow(1.6,l)), max:()=>99, v:l=>'×'+(1+l*0.30).toFixed(2)},
+  {k:'off',  n:'자리 비움 +30분', d:'게임을 꺼둔 동안 인정되는 시간이 늘어난다.',
+   c:l=>Math.ceil(12*Math.pow(1.7,l)), max:()=>12, v:l=>offlineH().toFixed(1)+'시간'}
+];
+$('bPrs').onclick=$('aPrs').onclick=()=>{
+  const gain=ppGain();
+  let h='<div class="card"><h4>환생하면</h4>'
+   + '<p><b style="color:var(--warn)">잃는다</b> — 크레딧, 무기 레벨, 해제한 무기, 행성 진행도<br>'
+   + '<b style="color:var(--ok)">남는다</b> — 환생 포인트(⊕), 아래 영구 강화, 최고 기록</p>'
+   + '<button class="big'+(gain<1?' off':'')+'" id="doPrestige">환생하고 ⊕'+gain+' 받기</button></div>'
+   + '<div class="card"><p>보유 ⊕'+S.pp+' · 이번 판 '+(S.runBest||0)+'행성 · 전역 최고 '+(S.best||0)+'행성 · 환생 '+S.runs+'회</p></div>';
+  for(const p of PERKS){
+    const l=S.perk[p.k]||0, mx=p.max(), c=p.c(l), full=l>=mx;
+    h+='<div class="card"><h4>'+p.n+' <span style="color:var(--dim)">'+p.v(l)+'</span></h4>'
+     + '<p>'+p.d+'</p><div class="row"><div style="flex:1;font-size:10.5px;color:var(--dim)">Lv.'+l+(full?' (최대)':'')+'</div>'
+     + '<button class="wb '+(full?'no':(S.pp>=c?'':'no'))+'" data-perk="'+p.k+'">'
+     + (full?'최대':'강화<br>⊕'+c)+'</button></div></div>';
+  }
+  openOv('환생', h);
+};
+function buyPerk(k){
+  const p=PERKS.find(x=>x.k===k); if(!p) return;
+  const l=S.perk[k]||0;
+  if(l>=p.max()){ toast('이미 최대다'); return; }
+  const c=p.c(l);
+  if(S.pp<c){ toast('⊕ '+(c-S.pp)+' 모자라다'); return; }
+  S.pp-=c; S.perk[k]=l+1;
+  if(k==='slot'){ while(S.slots.length<BAL.slotsMax) S.slots.push(null); cardMaybe(); }
+  save(); $('bPrs').onclick(); drawUI();
+  toast(p.n+' → Lv.'+(l+1));
+}
+function doPrestige(){
+  const gain=ppGain();
+  if(gain<1){ toast('아직 환생할 만큼 안 갔다. 더 깊이 내려가라'); return; }
+  S.pp += gain; S.runs++;
+  S.cr=0; S.lv={drill:1}; S.own=['drill'];
+  S.slots=new Array(BAL.slotsMax).fill(null); S.slots[0]='drill';
+  S.cleared={}; S.planet=0; S.runBest=0;
+  save(); closeOv(); go(0);
+  toast('환생 완료 — ⊕'+gain+' 획득. 영구 강화는 그대로다');
+}
+
+/* 도움말 */
+$('bHelp').onclick=()=>{
+  openOv('어떻게 하나', `
+<div class="card"><h4>너는 안 쏜다</h4><p>배는 혼자 <b>가장 가까운 블록</b>을 캔다. 네가 하는 건 하나 — 어떤 무기를 키우고 어떤 걸 슬롯에 넣을지 고르는 것.</p></div>
+<div class="card"><h4>그래서 지형이 전부다</h4><p>배가 가장 가까운 걸 치기 때문에 <b>행성 모양이 곧 속도</b>다.<br>
+· 고리 → 배가 테두리를 돈다. <b>회전톱</b><br>
+· 흩어진 섬 → 이동에 시간을 쓴다. <b>산탄</b><br>
+· 성긴 격자 → 한 줄로 꿰면 쓸린다. <b>관통레이저</b><br>
+· 빽빽한 덩어리 → <b>연쇄</b><br>
+화면 오른쪽 위에 그 행성에 강한 무기가 써 있다.</p></div>
+<div class="card"><h4>블록</h4><p>
+<span style="color:var(--rock)">■</span> 일반<br>
+<span style="color:var(--gold)">■</span> 금 — 크레딧 12배<br>
+<span style="color:var(--boom)">■</span> 폭발 — 깨지면 둘레를 즉사시킨다. <b>줄로 묻혀 있어서 한 방이 수십 칸을 날린다.</b> 박격포로 노려라<br>
+<span style="color:var(--armor)">■</span> 장갑 — 9배 단단하다<br>
+<span style="color:var(--core)">■</span> 코어 — 목표인 행성이 있다</p></div>
+<div class="card"><h4>막히면 환생</h4><p>크레딧과 무기를 전부 버리고 ⊕를 받는다. ⊕로 사는 강화는 영원히 남는다. 다음 판은 훨씬 빠르다.</p></div>
+<div class="card"><h4>자리를 비워도</h4><p>최대 `+offlineH().toFixed(1)+`시간까지 캐 둔다. 단 <b>활동 중의 `+Math.round(BAL.offlineRate*100)+`%</b>만 인정된다 — 꺼두는 게 이득인 게임은 게임이 아니다.</p></div>`);
+};
+
+/* 다시 / 다음 */
+$('aRetry').onclick=()=>go(P.idx);
+$('aNext').onclick=()=>go(P.idx+1);
+
+/* ═══════════════════════════════════════════════════════════════
+   15. 행성 입장
+   ═══════════════════════════════════════════════════════════════ */
+function go(i){
+  if(i<0) i=0;
+  P = buildPlanet(i);
+  S.planet=i;
+  zoneSync();             // 구역(W) 은 행성 번호에서 파생된다 — `P` 가 바뀜 바로 다음 줄에서 맞춘다(저장본에는 안 넣는다)
+  skillsResetPlanet();    // 구역 스킬 플래그 리셋 — 재도전도 go(P.idx) 라 번호만으로는 「새 행성」을 구분 못 한다
+  cleared=false; failed=false; runCR=0; bestChain=0; lastChain=0; autoNext=0; autoRetry=0;
+  cool={}; shots=[]; parts=[]; pops=[]; dirty=[]; sawBite=0;
+  const g=P.def.goal;
+  goalTimer = g.sec || (g.t==='timed'?g.sec:0) || 0;
+  resize();
+  if(!layer) layout();
+  ship.x = ox + P.cols*cell*0.5;
+  ship.y = oy - cell*2;
+  ship.vx=0; ship.vy=0;
+  save(); drawUI();
+  toast('🪐 '+P.def.n+'\n'+P.def.sub+'\n목표 · '+goalLabel(g).replace('목표 · ',''));
+  cardMaybe();            // (b') 이번 행성 상성 무기를 보유했는데 미장착인가
+}
+
+/* 자리 비움 정산 */
+function offline(){
+  if(!S.t) return;
+  const sec = Math.min(offlineH()*3600, (Date.now()-S.t)/1000);
+  if(sec < 120) return;
+  let dps=0; for(const id of S.slots) if(id) dps += wDmg(id);
+  if(dps<=0) return;
+  const hpAvg = BAL.hpBase*Math.pow(BAL.hpGrow,S.planet);
+  const blocks = Math.floor(sec * dps * BAL.offlineRate / Math.max(1,hpAvg));
+  if(blocks<1) return;
+  const got = blocks * BAL.crBase*Math.pow(BAL.crGrow,S.planet)*perkCr();
+  S.cr += got;
+  setTimeout(()=>toast('자리를 비운 '+Math.round(sec/60)+'분 동안\n블록 '+fmt(blocks)+'개 → '+fmt(got)+' CR\n(활동 중의 '+Math.round(BAL.offlineRate*100)+'%)'), 700);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   16. 시작
+   ═══════════════════════════════════════════════════════════════ */
+window.addEventListener('resize', ()=>{ resize(); drawUI(); });
+if(!S.slots || S.slots.length<BAL.slotsMax){
+  const s=new Array(BAL.slotsMax).fill(null);
+  (S.slots||[]).forEach((v,i)=>{ if(i<BAL.slotsMax) s[i]=v; });
+  if(s.indexOf('drill')<0) s[0]='drill';
+  S.slots=s;
+}
+offline();
+resize();
+go(S.planet||0);
+requestAnimationFrame(frame);
+
+// 테스트에서 안을 들여다볼 수 있게 열어둔다.
+/* ─────────────────────────────────────────────────────────────
+ * 출격 카드 (진입) — 트리거 (a')(b') · 상성 줄 네 모습 · 4초 자동 확정
+ * 발동 조건은 「장착으로 고칠 수 있는 게 있을 때만」이다:
+ *   (a') 해제·슬롯 퍽으로 **보유가 늘어** 벤치가 새로 생겼다
+ *   (b') 이번 행성의 상성 지정 무기를 **보유했는데 장착 안 됐다**
+ * 교체로 밀려난 무기는 (a')를 안 켠다 — 1초 전에 직접 고른 결과를 새 문제로 알리지 않는다.
+ * ───────────────────────────────────────────────────────────── */
+/* 상성 줄 네 모습. 「전용 형식」이 아니라 한 줄의 네 모습이다.
+ *   상성없음   → 줄 자체가 없다
+ *   미보유     → 이름 + 배수
+ *   보유·미장착 → 이름 + 배수 + 「지금값 → 끼웠을 때」  ← 화살표는 여기에만
+ *   이미 장착   → 이름 + 배수 + 적용 결과, 금색 표식
+ * ⚠️ 배수 단독 표기 금지 — 반드시 적용 결과와 같이 (style-bible 1.6). */
+function affLineFor(id, withName){
+  const aff = P && P.def.aff || {};
+  const a = aff[id];
+  if(!a || a <= 1) return null;                 // 상성없음 → 줄 자체가 없다
+  const w = WBY[id]; if(!w) return null;
+  const nm = withName === false ? '' : w.name+' ';
+  const mul = '×'+a.toFixed(1);
+  const owned = S.own.indexOf(id)>=0, eq = S.slots.indexOf(id)>=0;
+  if(!owned) return { st:'unowned', html:nm+mul };
+  const now = wDmg(id), hit = now*a;
+  if(eq) return { st:'equipped', html:'<span class="eq">◆ '+nm+mul+'  '+fmt(hit)+'/s</span>' };
+  return { st:'bench', html:nm+mul+'  '+fmt(now)+' → '+fmt(hit) };
+}
+function cardAffLine(){
+  const ks = Object.keys(P && P.def.aff || {});
+  return ks.length ? affLineFor(ks[0]) : null;
+}
+
+/* (b') 이번 행성 상성 무기를 보유했는데 미장착인가 */
+function cardNeedsSwap(){
+  const l = cardAffLine();
+  return !!l && l.st === 'bench';
+}
+/* (a') 보유가 늘어 벤치가 새로 생겼나 */
+function cardNewBench(){
+  const n = slotCount();
+  return S.own.length > cardPrevOwn && S.own.length > n;
+}
+
+function cardShow(){
+  const l = cardAffLine();
+  $('cardAff').innerHTML = l ? l.html : '';
+  drawCardShip();
+  $('card').classList.add('on');
+  cardT = 4;
+}
+function cardHide(){ $('card').classList.remove('on'); cardT = 0; }
+
+/* 카드 안의 배 — 96pt(128px) 상자. 격자 위 배와 같은 삼각형을 키워서 쓴다.
+ * ⚠️ 파츠(부위 9개)는 비트맵이 확정되면 여기서 겹쳐 그린다. `S.parts[k] || null` 로 읽는다. */
+function drawCardShip(){
+  const c = $('cardShip'); if(!c || !c.getContext) return;
+  const g = c.getContext('2d');
+  g.clearRect(0,0,128,128);
+  drawShipSprite(g, 128);       // 96pt = 128px. 1스프라이트px = 6.4css px(DPR2 면 12.8기기px)
+}
+
+/* 매 프레임 호출 — 4초 뒤 스스로 확정한다 */
+function cardTick(dt){
+  if(cardT <= 0) return;
+  cardT -= dt;
+  if(cardT <= 0) cardHide();
+}
+/* 발동 판정. 보유 변화와 행성 요구 변화를 둘 다 본다 — 겹치지도 비지도 않는다. */
+function cardMaybe(){
+  const fire = cardNewBench() || cardNeedsSwap();
+  cardPrevOwn = S.own.length;
+  if(fire) cardShow();
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * 호출 시트 — **플레이어가 연다.** 자동 확정 없고 전체 높이를 쓴다.
+ * 진입 카드와 권한이 갈리는 이유: 진입 카드는 부르지도 않았는데 떠서 4초 뒤 스스로 확정하므로
+ * 격자를 덮으면 동의 없이 가린 것이 된다. 시트는 **열겠다고 눌러서** 열리므로 가려도 된다.
+ * ⚠️ 2열 고정. 3열 금지 — 3열 타일 안쪽은 104/81/117px 이라 상성 줄(129px)이 세 화면 전부 잘린다(실측).
+ * ───────────────────────────────────────────────────────────── */
+function sheetHtml(){
+  const n = slotCount();
+  let h = '<div class="sheet">';
+  for(const w of WEAPONS){
+    const id = w.id;
+    const owned = S.own.indexOf(id)>=0, eq = S.slots.indexOf(id)>=0;
+    const l = affLineFor(id, false);
+    h += '<div class="tile'+(eq?' eq':'')+(owned&&!eq?' bench':'')+'" data-eq="'+id+'">'
+       + '<div class="th"><span class="ti">'+w.ic+'</span><span class="tn">'+w.name+'</span></div>'
+       + '<div class="tl">'+(owned ? 'Lv.'+(S.lv[id]||0)+' · '+fmt(wDmg(id)*affOf(id))+'/s'
+                                   : '잠김 · '+fmt(wUnlockCost(id))+' CR')+'</div>'
+       + '<div class="ta">'+(l ? l.html : '&nbsp;')+'</div></div>';
+  }
+  h += '</div>';
+  return h + '<div class="card"><p>슬롯 '+n+'칸. 누르면 장착한다 — 꽉 차 있으면 제일 약한 것과 바꾼다.</p></div>'
+     + '<button class="big" id="sheetGo">출격</button>';
+}
+function sheetOpen(){ cardHide(); openOv('무기 고르기', sheetHtml()); }
+
+/* ────────────────────────────────────────
+ * 정비 — **등급(⊕)과 파츠(조각)가 한 화면에 있다** (TG-08 판정 `ws:4011e5c`).
+ * 입구를 둘로 만들지 않는 게 이유다 — **등급 전후와 파츠 전후를 같은 턴에 본다.**
+ * ⚠️ 상단바에 아이콘을 더 넣지 않고 **하단 행동 바**에 붙였다. `#topL` 은 34px 세로 줄이라
+ *   네째 아이콘이 들어가면 상단바가 112 → 151px 로 커져 **격자를 뺀다**. 상단바 120px 불변은
+ *   현기 카운터를 넣을 때 지킨 선이다 — 상점 입구 하나로 그걸 깨지 않는다.
+ * ─────────────────────────────────────── */
+let shopNew = {};     // 이번 방문에만 「새로 열림」을 붙일 부위
+/* 상점에 올리는 부위 — **세 조건을 다 맞아야** 한다: 사다리 축(`axis:'tier'`) · 그림이 있고(`art`) · 등급이 그린다(`g`).
+ * 축이 빠지면 「등급이 말하는 자리」나 「무기가 정하는 자리」를 조각으로 또 팔게 된다 — `PARTS` 의 `axis` 주석 참조. */
+function partsOpen(){ const g=S.grade||1; return PARTS.filter(p=>partSellable(p) && p.g<=g); }
+/* 같은 ⊕로 지금 살 수 있는 퍼 단계 — 등급 가격만 띄우면 「비싼가」를 판단할 기준이 없다.
+ * 내 환생 지평 실측(⊕600은 안 쓰면 7번째, 쓰면 10환생 밖)이 근거다. */
+function ppAlt(){
+  const out = [];
+  for(const p of PERKS){ const l=S.perk[p.k]||0; if(l>=p.max()) continue; out.push(p.n.replace(/ \+.*$/,'')+' Lv'+(l+1)+' ⊕'+p.c(l)); }
+  return out.slice(0,3).join(' · ');
+}
+/* 정비 화면 맨 위의 기체 — 카드(128)보다 크게 **200px**. 20칸 지도라 한 칸이 정확히 10px라 이음매가 없다.
+ * 🔑 **왜 여기 있나**: 전엔 `#ovb` 에 캠버스가 **0개**였다 — 스프라이트는 진입 카드에만 있어서
+ *   파츠를 사고 **그 자리에서 전후를 볼 수 없었고** 다음 행성에 들어가야 보였다(TG-08 실측).
+ *   **평가할 수 없는 구매는 구매가 아니다** — 등급 발광 측정을 「산 직후 전후」로 고집한 것과 같은 이유다.
+ * ⇒ 재질 차이(8칸/90칸)가 읽히는지도 **이 자리에서** 판정된다 — 128px 카드의 아래 모서리보다 여기가 크다. */
+function drawShopShip(){
+  const c = $('shopShip'); if(!c || !c.getContext) return;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  drawShipSprite(g, c.width);
+  drawLineup();
+}
+/* 기체 진열 — 세 등급을 **전부 그려서 둘러보게** 한다 (토니 `3872`: 「여기서 어떤 기체들을 살 수 있는지 둘러볼 수 있음 좋겠어」).
+ * 전엔 **지금 것과 다음 것 두 줄뿐**이라 세 번째가 존재하는지도 화면에 없었고,
+ * 사는 쪽은 **글로 적힌 부위 이름**만 보고 ⊕150을 써야 했다 — 그건 보고 사는 게 아니다.
+ * 🔑 같은 `drawShipSprite` 를 쓴다. 따로 그리면 진열의 그림과 산 뒤의 그림이 조용히 갈라진다.
+ *   등급만 잠시 바꿔 그리고 되돌린다 — `coreGrow()` 가 `S.grade` 를 전역으로 읽기 때문이고,
+ *   그리는 건 동기라 중간에 다른 읽기가 끼어들지 않는다. 도색·프레임은 **안 바꾼다** — 등급만의 차이를 보여주려는 것이라. */
+function drawLineup(){
+  const keep = S.grade;
+  try {
+    for(const el of document.querySelectorAll('canvas.gship')){
+      if(!el.getContext) continue;
+      const gg = +el.getAttribute('data-g');
+      if(!(gg >= 1)) continue;
+      const cx = el.getContext('2d');
+      cx.clearRect(0, 0, el.width, el.height);
+      S.grade = gg;
+      drawShipSprite(cx, el.width);
+    }
+  } finally { S.grade = keep; }   // 예외가 나도 등급은 반드시 되돌린다
+}
+function shopHtml(){
+  const g = S.grade||1, cur = gradeDef(g), nx = GRADES[g] || null;
+  const ft = partTier('frame');
+  let h = '<div class="card" style="text-align:center">'
+        + '<canvas id="shopShip" width="200" height="200" style="display:block;margin:0 auto"></canvas>'
+        + '<p style="margin:6px 0 0">'+cur.n+' · 프레임 '+(ft ? ft+'단(금속)' : '기본(평면)')+' — 사면 여기가 바뀐다</p></div>';
+  h += '<div class="card"><p>보유 <b style="color:var(--gold)">'+fmt(S.frag)+' 조각</b> · <b>⊕'+S.pp+'</b>'
+        + ' <span style="color:var(--dim)">— 조각은 금·코어에서 떨어지고, ⊕는 환생에서 나온다</span></p></div>';
+
+  // ① 기체 진열 — 세 등급을 전부 보여준다(둘러보기). 살 수 있는 건 바로 다음 하나뿐이고 그건 가격표가 말한다.
+  h += '<div class="card"><h4>기체</h4>'
+     + '<p style="color:var(--dim)"><b style="color:var(--ink)">등급은 성능을 안 바꿔다</b> — 꾸미는 자리가 늘고 코어가 커진다. '
+     + '피해·속도는 같은 ⊕로 사는 퍼크가 올린다.</p>';
+  for(let i = 0; i < GRADES.length; i++){
+    const gd = GRADES[i], gn = i+1;
+    const owned = gn <= g, isCur = gn === g, isNext = gn === g+1;
+    const can = isNext && S.pp >= gd.cost;
+    const state = isCur  ? '<b style="color:var(--ok)">타는 중</b>'
+                : owned  ? '<span style="color:var(--dim)">지나왔다</span>'
+                : isNext ? '<b style="color:'+(can?'var(--gold)':'var(--dim)')+'">⊕'+gd.cost+'</b>'
+                         : '<span style="color:var(--dim)">'+gradeDef(gn-1).n+' 다음</span>';
+    h += '<div class="row gl'+(isCur?' cur':'')+'" style="align-items:center;gap:8px;margin-top:6px">'
+       + '<canvas class="gship" data-g="'+gn+'" width="56" height="56" style="flex:0 0 auto"></canvas>'
+       + '<div style="flex:1;min-width:0"><div style="font-weight:700">'+gd.n+'</div>'
+       + '<div style="font-size:10.5px;color:var(--dim)">'+gd.d+'</div>'
+       + '<div style="font-size:10.5px">'+state+'</div></div>'
+       + (isNext ? '<button class="wb '+(can?'':'no')+'" id="buyGrade">교체</button>' : '')
+       + '</div>';
+  }
+  if(GRADES[g]) h += '<p style="color:var(--dim)">같은 ⊕로 — '+(ppAlt()||'퍼는 전부 최대다')+'</p>';
+  else h += '<p style="color:var(--ok)">최고 등급이다. 더 올릴 등급이 없다.</p>';
+  h += '</div>';
+
+  // ② 파츠 — **지금 등급이 그리는 부위만** 올린다. 안 그려지는 부위를 파는 건 안 보이는 물건을 파는 것이다(TG-08 기각 ②).
+  for(const p of partsOpen()){
+    const m = partMax(p.k);
+    const t = partTier(p.k), full = t >= m, c = partCost(p.k), can = S.frag >= c;
+    h += '<div class="card"><h4>'+p.n+' <span style="color:var(--dim)">'+(t?t+'단':'기본')+'</span>'
+       + (shopNew[p.k] ? ' <span style="color:var(--gold);font-size:10px">새로 열림</span>' : '')
+       + '</h4><p>'+p.d+'</p>'
+       + '<div class="row"><div style="flex:1;font-size:10.5px;color:var(--dim)">'+t+' / '+m+'단'+(full?' (최대)':'')+'</div>'
+       + '<button class="wb '+(full?'no':(can?'':'no'))+'" data-part="'+p.k+'">'
+       + (full?'최대':'올리기<br>'+c+' 조각')+'</button></div></div>';
+  }
+  // ③ 도색 — 사다리가 아닌 선택 축(`axis:'color'`). 단계 카드 아래에 붙인다
+  h += paintHtml();
+  return h;
+}
+/* 한 자리에서 다시 그린다 — `innerHTML` 을 갈아끼우면 캔버스가 새 것으로 바뀜어 **빈 화면으로 남는다.**
+ * 그래서 상점을 다시 그리는 곳은 전부 이 함수를 부른다. */
+function shopRender(){ $('ovb').innerHTML = shopHtml(); drawShopShip(); }
+/* 도색 칸 — 단계 카드와 **모양이 다르다.** 사다리가 아니라 고르는 거라 한 카드 안에 줄로 놓인다.
+ * 기본색이 맨 앞에 있고 **항상 되돌릴 수 있다** — 되돌리기가 안 되면 사는 게 부담이 된다. */
+function paintRow(k, n, hex, owned, on){
+  const cls = 'wb' + (on ? ' eqp' : (owned ? '' : ' no'));
+  return '<button class="'+cls+'" data-paint="'+(k||'')+'" style="min-width:0;flex:1;padding:6px 4px">'
+       + '<span style="display:block;height:10px;border-radius:2px;background:'+hex+';margin-bottom:4px"></span>'
+       + n + '<br><span style="font-size:9.5px">' + (on ? '적용 중' : owned ? '적용' : PAINT_COST+' 조각') + '</span></button>';
+}
+function paintHtml(){
+  const cur = S.paint || '';
+  let h = '<div class="card"><h4>캐노피 도색 <span style="color:var(--dim)">고르기</span></h4>'
+        + '<p>단계가 아니다 — 사 두면 언제든 바꿔 끼운다. 하나당 '+PAINT_COST+' 조각.</p>'
+        + '<div class="row" style="gap:6px">'
+        + paintRow('', '기본', PAINT_DEF, true, !cur);
+  for(const p of PAINTS) h += paintRow(p.k, p.n, p.hex, paintOwned(p.k), cur === p.k);
+  h += '</div></div>';
+  return h;
+}
+/* 한 버튼이 두 일을 한다: 안 가졌으면 사고, 가졌으면 적용한다.
+ * 버튼을 둘로 나누면 320폭에 넷 칸이 안 들어가고, 사자마자 적용하는 게 **그 자리에서 보여주는** 행동이다. */
+function pickPaint(k){
+  if(!k){ S.paint = null; save(); drawUI(); shopRender(); return; }      // 기본으로 되돌리기
+  const p = paintDef(k); if(!p) return;
+  if(!paintOwned(k)){
+    if(S.frag < PAINT_COST){ toast('조각이 '+(PAINT_COST-S.frag)+' 모자란다'); return; }
+    S.frag -= PAINT_COST; S.paints[k] = 1;
+  }
+  S.paint = k;                                                          // 사면 바로 칠한다
+  save(); drawUI(); shopRender();
+}
+function shopOpen(){
+  const g = S.grade||1; let fresh = false;
+  /* 「새로 열림」은 **상점에 실제로 올라간 부위에만** 붙인다. `PARTS` 전체를 돌면 그림 없는 부위가
+   * 화면에 안 나타난 채 `S.seen` 에 찍혀 — 나중에 비트맵이 들어와도 **표시를 이미 써버린 상태**가 된다. */
+  for(const p of partsOpen()){
+    if(p.g > 1 && !S.seen[p.k]){ shopNew[p.k] = true; S.seen[p.k] = true; fresh = true; }
+  }
+  if(fresh) save();
+  openOv('정비', shopHtml());
+  drawShopShip();
+}
+function buyPart(k){
+  const p = partDef(k); if(!p) return;
+  if(p.g > (S.grade||1)){ toast(gradeDef(p.g).n+' 부터 달 수 있다'); return; }
+  if(!partSellable(p)){ toast('아직 손볼 수 없다'); return; }   // 상점에 없는 부위다. 살 수 있는 길을 두 개 두지 않는다
+  const t = partTier(k);
+  if(t >= partMax(k)){ toast('이미 최대다'); return; }
+  const c = partCost(k);
+  if(S.frag < c){ toast('조각이 '+(c-S.frag)+' 모자란다'); return; }
+  S.frag -= c; S.parts[k] = t+1;
+  save(); drawUI(); shopRender();
+}
+function buyGrade(){
+  const g = S.grade||1, nx = GRADES[g];
+  if(!nx){ toast('최고 등급이다'); return; }
+  if(S.pp < nx.cost){ toast('⊕ '+(nx.cost-S.pp)+' 모자란다'); return; }
+  S.pp -= nx.cost; S.grade = g+1;
+  save(); drawUI();
+  shopOpen();                 // 새로 열린 부위에 「새로 열림」을 붙여 다시 그린다
+  toast(nx.n+'로 교체');
+}
+/* 누른 무기를 장착한다. 빈 칸이 있으면 거기, 없으면 **제일 약한 장착분**과 바꾼다.
+ * ⚠️ 게임의 해제 경로는 빈 칸에만 넣는다 — 교체는 **플레이어가 직접 고를 때만** 일어난다. */
+function sheetEquip(id){
+  if(S.own.indexOf(id)<0) return;
+  const n = slotCount();
+  if(S.slots.indexOf(id)>=0) return;
+  const k = S.slots.indexOf(null);
+  if(k>=0 && k<n){ S.slots[k]=id; }
+  else{
+    let worst=-1, wd=Infinity;
+    for(let i=0;i<n;i++){ const s2=S.slots[i]; if(!s2) continue; const d=wDmg(s2)*affOf(s2); if(d<wd){wd=d;worst=i;} }
+    if(worst>=0) S.slots[worst]=id;
+  }
+  save(); drawUI(); $('ovb').innerHTML = sheetHtml();
+}
+
+/* 계측 하네스가 쓰는 창구. ⚠️ 환생·퍽을 여기 내놓는 이유: 안 내놓으면 도구가 공식을
+ * **옮겨 적어야** 하고, 옮긴 값은 원본이 바뀌어도 안 따라온다. 베끼지 말고 이걸 부를 것. */
+window.CB={ get P(){return P}, get S(){return S}, get ship(){return ship}, BAL, WEAPONS,
+            buildPlanet, fmt, go, hit,
+            wDmg, wCost, planetDef, nearest, fire, rngOf,
+            PERKS, ppGain, doPrestige, buyPerk,
+            cardAffLine, affLineFor, cardNeedsSwap, cardNewBench, cardShow, cardHide, cardMaybe,
+            sheetOpen, sheetEquip, sheetHtml, toast,
+            PARTS, GRADES, PART_MAX, partTier, partCost, partsOpen, gradeDef,
+            partDef, partMax, partSellable, shopRender, drawShopShip,
+            PAINTS, PAINT_DEF, PAINT_COST, paintDef, paintOwned, canopyColor, pickPaint, paintHtml,
+            shopHtml, shopOpen, buyPart, buyGrade,
+            SHIP_MAP, SHIP_PAL, CORE_COLOR, coreGlow, CORE_GROW, coreGrow, coreCells,
+            GRADE_ART, gradeArt, gradeArtCells,
+            ZONE_AT, zoneOf, zoneSync, get W(){return W},
+            /* 구역 스킬 — `test/skills.cjs` 가 베끼지 못하게 여기서 내놓는다(위 주석과 같은 이유).
+             * `dmgMul` · `sealedPlanet` 은 턴마다 변하므로 반드시 getter 로 낸다 — 값으로 박으면 부팅 순간에 얼어붙는다. */
+            EMPTY, ROCK, GOLD, BOOM, ARMOR, CORE,   /* 타일 상수 — 검사가 5·0 같은 숫자를 박지 않게 */
+            totalDPS, skillsResetPlanet, SKILL3_ON, SKILL3_THRESH, SKILL3_SPEED,
+            SEIZE_RATE, seizeValue, seizableCount,
+            get dmgMul(){return dmgMul}, get sealedPlanet(){return sealedPlanet}, get skill3Col(){return skill3Col},
+            get seizedCR(){return seizedCR}, get winToastPending(){return winToastPending},
+            get runCR(){return runCR}, get cleared(){return cleared},  /* 토스트가 거짓말하는지 검사가 대조할 수 있게 */
+            drawShipSprite, NOSE_MAP, noseOf,
+            BOARD_TAIL, BOARD_BELL, BOARD_BODY, BOARD_NOSE, BOARD_NECK, BOARD_CAN, BOARD_CORE, shipPoly,
+            stampStats, crackStage, paintCell, repaintAll, get stampTier(){return stampTier},
+            RIM_COLOR, RIM_PAD, RIM_MIN_CELL, get rimOn(){return rimOn}, get cell(){return cell},
+            FRAME_MAT, FRAME_FALLBACK, frameMat,
+            get shots(){return shots}, get parts(){return parts}, get sawBite(){return sawBite}, get cool(){return cool},
+            FXC, FX_LIFE, SHOT_CAP, LASER_CHARGE, LASER_MUZZLE_MIN, FIRE_RATE, laserRow, drawFx, fxStat,
+            get ox(){return ox}, get oy(){return oy},
+            get cardT(){return cardT} };
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06070d">
-<meta name="cb-version" content="16">
+<meta name="cb-version" content="17">
 <title>CORE BREAKER</title>
 <style>
 /* ──────────────────────────────────────────────────────────────
@@ -567,19 +567,32 @@ function orbit(g,z,t,sx,sy,x,y,a,bite,still){
      g.beginPath();for(let k=0;k<=3;k++){
        const [dx,dy]=orbitPoint(z,a-.18*(j-k/3));g.lineTo(sx+dx*t,sy+dy*t)
      }
-     g.strokeStyle=steel;g.globalAlpha=(8-j)*.09;g.lineWidth=t*(.65-.075*j);g.stroke()
+     g.strokeStyle=j%2&&bite?edge:steel;g.globalAlpha=(8-j)*(.064+.029*Math.cos(a*1.7-j*.4));g.lineWidth=t*(.65-.075*j);g.stroke()
    }
  }
  g.translate(x,y);g.globalAlpha=1;
  blade(g,z,r,still?-.37:a*SAW_SPIN);
  if(bite&&!still){
-   g.rotate(a+1.57);
+   const [dx,dy]=orbitPoint(z,a+.03),[px,py]=orbitPoint(z,a-.03);
+   g.rotate(Math.atan2(dy-py,dx-px));
    for(let j=0;j<8;j++){
      const f=(Math.abs(a)*1.8+j*.382)%1;
      const b=Math.sin(j*17)*.93,dx=Math.cos(b),dy=Math.sin(b);
      const l=r*(.94+f*.87);
      g.globalAlpha=1-f*f;g.strokeStyle=j%2?edge:'#ffbc58';g.lineWidth=Math.max(1,t*.12*(1-f));
-     g.beginPath();g.moveTo(dx*l,dy*l);g.lineTo(dx*(l+r*.36),dy*(l+r*.36));g.stroke()
+     g.beginPath();
+     if(z===0){
+       g.moveTo(dx*l,dy*l);g.lineTo(dx*(l+r*.36),dy*(l+r*.36))
+     }else if(z===1){
+       g.strokeStyle=j%2?edge:'#c5ff84';
+       g.arc(0,0,l,b+f*.35,b+f*.35+.19)
+     }else if(z===2){
+       g.strokeStyle=j%2?'#8cfff5':'#7acfff';
+       g.arc(-dx*l,dy*l,t*(.06+.19*f),0,Math.PI*2)
+     }else{
+       g.moveTo(-dx*l,dy*l);g.lineTo(-dx*l-t*.25,dy*l+t*.19);g.lineTo(-dx*l-t*.35,dy*l)
+     }
+     g.stroke()
    }
  }
  g.restore()
@@ -591,13 +604,13 @@ const FLEET=[
  ranks:['루키','에이스','오버드라이브'],parts:['기본 프레임','윙 전개','트윈 캐논'],
  guns:['스타 핀','델타 러시','아크 팽','문 커터','오빗 브레이크','아스트라 콜'],
  en:['STAR PIN','DELTA RUSH','ARC FANG','MOON CUTTER','ORBIT BREAK','ASTRA CALL'],
- lore:['항로를 표시하던 별빛 핀을 레일에 얹었다.','세 기의 소형 로켓이 날개를 펴고 갈라진다.','끊어진 항로를 전류로 잇는 번개 채찍.',cutters[0].note,'견인 빔으로 소행성의 궤도를 꺾어 내리꽂는다.','지원 신호를 받은 모선 아스트라가 차원 경계로 뱃머리를 내민다.']},
+ lore:['항로를 표시하던 별빛 핀을 레일에 얹었다.','세 기의 소형 로켓이 날개를 펴고 갈라진다.','끊어진 항로를 전류로 잇는 번개 채찍.',cutters[0].note,'견인 빔으로 소행성의 궤도를 꺾어 여러 각도로 떨어뜨린다.','지원 신호를 받은 모선 아스트라가 차원 경계로 뱃머리를 내민다.']},
  {name:'이리스',callsign:'IR-07 / IRIS',type:'봉인 사역기',home:'사일런트 채플',
  story:'파일럿의 이름을 기억하는 마지막 눈. 공간에 틈을 열어 사라진 함대의 무장을 불러낸다.',
  ranks:['위스프','트윈 아이','세라프'],parts:['외눈','보조 안구 전개','헤일로 전개'],
  guns:['이블 아이','헥스 레인','트라이 베일','루나 시클','크로스 록','헤븐즈 게이트'],
  en:['EVIL EYE','HEX RAIN','TRI VEIL','LUNA SICKLE','CROSS LOCK','HEAVEN’S GATE'],
- lore:['공간의 틈에서 시선이 꽂힌다.','이름을 지우는 수정 파편이 비처럼 쏟아진다.','사라진 부대의 표식을 세 꼭짓점에 묶는다.',cutters[1].note,'두 개의 별자리를 포개어 출구를 잠근다.','폐기된 성당 전함의 포신을 하늘에 불러낸다.']},
+ lore:['공간의 틈에서 시선이 꽂힌다.','이름을 지우는 수정 파편이 비처럼 쏟아진다.','사라진 부대의 표식을 세 꼭짓점에 묶는다.',cutters[1].note,'두 개의 별자리를 포개어 출구를 잠근다.','두 개의 차원문을 열어 사라진 성당 전함의 포격을 이어 받는다.']},
  {name:'네리드',callsign:'ND-05 / NEREID',type:'심해 탐사기',home:'블루 어비스',
  story:'별고래가 남긴 뼈 사이에서 조난 신호를 찾는다. 우주 해류에 실린 노래가 탐사기의 무기다.',
  ranks:['다이버','시커','레비아탄'],parts:['탐조등','탐사 암 2기','중장갑 암 4기'],
@@ -627,26 +640,26 @@ const KITS=[
   ['궤도 투하',[.75],'가장 빽빽한 3×3 구역에 운석을 투하한다.'],
   ['모선 지원',[1.8],'첫 지원 때만 빈 공간에 모선이 나타난다. 0.55초 조준 후 좌우에서 번갈아 발사한다. 세 줄 이상 남으면 최근에 쏜 줄을 피한다.']
  ],[
-  ['낙인',[.38],'가장 가까운 블록 머리 위에 눈을 뜨고 수직으로 못을 내린다.'],
-  ['삼중 시전',[.12,.12,.66],'위에서 세 번 연달아 저주를 내린다. 한 발마다 표적을 다시 고른다.'],
+  ['낙인',[.38],'가장 가까운 블록 주변에 눈을 열어 사방에서 못을 꽂는다.'],
+  ['삼중 시전',[.12,.12,.66],'세 방향에서 차례로 저주를 건다. 한 발마다 표적을 다시 고른다.'],
   ['삼각 결계',[.81],'가까운 세 지점을 고른 뒤 인장을 이어 동시에 묶는다.'],
   ['역행 궤도',[.14],'반대 방향으로 돌면서 함선에서 2칸과 4.4칸 사이를 오간다.'],
   ['십자 봉인',[1.15],'밀집 지점에 인장을 새기고 상하좌우 두 칸씩 십자로 부순다.'],
-  ['함포 소환',[.52,1.88],'화면 위에서 봉인포를 두 차례 소환한다. 매번 가장 빽빽한 세로줄을 새로 겨냥해 아래로 쏜다.']
+  ['함포 소환',[.52,1.88],'위와 아래에서 번갈아 두 번 쏜다. 세 열 이상 남으면 최근에 쏜 열을 피한다. 봉인포는 첫 지원 때 여백이 있으면 나타난다.']
  ],[
-  ['쌍발 작살',[.09,.39],'수면 아래에서 두 발을 빠르게 쏜 뒤 숨을 고른다.'],
+  ['쌍발 작살',[.09,.39],'해류를 따라 양쪽에서 작살을 연달아 쏜 뒤 숨을 고른다.'],
   ['쌍부표',[.56],'가까운 광맥의 양 끝에 부표를 한 쌍 박는다.'],
   ['반향',[.18,.74],'가까운 지점에서 파동을 두 번 보낸다. 중심과 양옆 블록을 동시에 흔든다.'],
   ['조류 타기',[.08],'가로 4칸, 세로 2칸 반경의 타원을 빠르게 훑는다.'],
   ['수압 폭발',[.92],'밀집 지점에서 사방의 대각선을 따라 두 칸씩 균열을 낸다.'],
-  ['음파 방출',[2.1],'밀집 지점에 음파 탐지기를 떨어뜨린다. 중심부터 반경 2칸, 4칸까지 세 박자로 번진다.']
+  ['음파 방출',[2.1],'밀집 지점을 옮겨 가며 네 방향에서 음파 탐지기를 보낸다. 중심부터 반경 2칸, 4칸까지 세 박자로 번진다.']
  ],[
-  ['천공 집행',[.23],'가장 가까운 줄의 맨 오른쪽 블록부터 천공한다.'],
-  ['분할 송달',[.16,.53],'오른쪽 경계에서 가까운 세 주소에 통지서를 두 묶음씩 보낸다.'],
+  ['천공 집행',[.23],'가까운 가로줄의 왼쪽과 오른쪽 끝을 번갈아 뚫는다.'],
+  ['분할 송달',[.16,.53],'양쪽 경계에서 차례로 가까운 세 주소에 통지서를 보낸다.'],
   ['일괄 청구',[.7],'가까운 블록부터 같은 세로줄에 있는 세 칸을 차례로 긋는다.'],
   ['왕복 재단',[.12],'함선 앞을 가로지르며 좌우로 네 칸씩 왕복한다.'],
   ['직인 압착',[1.32],'밀집 지점을 중심으로 폭 5칸, 높이 2칸의 직인을 내리찍는다.'],
-  ['대각 재단',[1.65],'오른쪽 위와 왼쪽 아래에 재단기가 걸린다. 양 끝에서 중앙으로 세 번에 나눠 한 대각선을 자른다.']
+  ['대각 재단',[1.65],'두 대각선 방향을 번갈아 선택한다. 양 끝에서 중심까지 세 박자로 자른다.']
  ]
 ];
 function kit(w,z=hullId()){return KITS[z][w.tier]}
@@ -669,10 +682,13 @@ function areaTargets(i,z,cols,rows){
  const x=i%cols,y=Math.floor(i/cols);
  return areas[z].map(([a,b])=>[x+a,y+b]).filter(([u,v])=>u>=0&&v>=0&&u<cols&&v<rows).map(([u,v])=>v*cols+u)
 }
-function localTargets(i,z,id,cols,rows,live){
+function localTargets(i,z,id,cols,rows,live,seq=0){
  const x=i%cols,y=Math.floor(i/cols),near=[];
  if(id==='drill'){
-   if(z===3)for(let u=cols-1;u>=0;u--)if(live(y*cols+u))return [y*cols+u];
+   if(z===3)for(let k=0;k<cols;k++){
+     const u=seq%2?k:cols-1-k;
+     if(live(y*cols+u))return [y*cols+u]
+   }
    return [i]
  }
  if(id==='chain'&&z===2)return [i,i-1,i+1].filter(j=>Math.floor(j/cols)===y&&live(j));
@@ -1899,10 +1915,8 @@ function restore(r){
   if(r.support?.z===hullId()&&Array.isArray(r.support.groups)&&r.support.groups.flat().every(j=>Number.isInteger(j)&&j>=0&&j<P.type.length)){
     support=r.support;
     // A restored shot keeps its aim and damage without replaying the entrance.
-    if(!support.z){
-      support.entry=false;
-      S.astraLog[P.idx]??={seq:1,right:!!support.right,recent:[Math.floor(support.center/P.cols)]}
-    }
+    support.entry=false;support.seq??=0;
+    S.astraLog[supportKey(support.z)]??=nextHistory(null,support,P.cols);
   }
   if(cleared && !autoNext) autoNext=3;
   if(failed && !autoRetry) autoRetry=4;
@@ -2001,6 +2015,8 @@ function fmt(v){
    8. 화면
    ═══════════════════════════════════════════════════════════════ */
 const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const weaponFX=document.createElement('canvas').getContext('2d');
+const fxMask=document.createElement('canvas').getContext('2d');
 const mini=document.getElementById('mini'), mctx=mini.getContext('2d');
 const stage=document.getElementById('stage');
 let VW=0, VH=0, DPR=1, cell=8, ox=0, oy=0;
@@ -2027,6 +2043,9 @@ function resize(){
   if(VW<2||VH<2) return;
   cv.width=Math.round(VW*DPR); cv.height=Math.round(VH*DPR);
   ctx.setTransform(DPR,0,0,DPR,0,0);
+  weaponFX.canvas.width=cv.width;weaponFX.canvas.height=cv.height;
+  weaponFX.setTransform(DPR,0,0,DPR,0,0);
+  weaponFX.imageSmoothingEnabled=false;
   ctx.imageSmoothingEnabled=false;
   if(P) layout();
 }
@@ -2112,6 +2131,7 @@ function layout(){
   ox = Math.floor((VW - cell*P.cols)/2);
   oy = Math.floor((VH - cell*P.rows)/2);
   astraMargin.clear();
+  fxMask.canvas.width=P.cols;fxMask.canvas.height=P.rows;
   rimOn = cell >= RIM_MIN_CELL;
   /* 뒷판은 왼쪽·위로 RIM_PAD 만큼 크다 — 0열·0행 칸의 바깥 윤곽이 앉을 자리다(아래 「파인 경계 윤곽선」). */
   layer = document.createElement('canvas');
@@ -2352,6 +2372,11 @@ function rimCell(x, y, a){                      // a = 이 칸이 블록인가
 }
 function paintCell(i){
   const x=i%P.cols, y=(i-x)/P.cols, t=P.type[i];
+  fxMask.clearRect(x,y,1,1);
+  if(t){
+    fxMask.fillStyle=t===ROCK?'rgba(0,0,0,.46)':'rgba(0,0,0,.74)';
+    fxMask.fillRect(x,y,1,1)
+  }
   const mx = x===0 ? RIM_PAD : 0, my = y===0 ? RIM_PAD : 0;        // 가장자리 칸은 바깥 여백 줄까지 자기 것이다
   lctx.clearRect(x*cell-mx, y*cell-my, cell+mx, cell+my);
   if(t!==EMPTY){
@@ -2542,7 +2567,7 @@ function nearest(px,py,skipArmor){
  *   rows +8/-4), 후보 60×64=3840 칸 × 9 = **한 호출 34,560 읽기**다. 발사 간격 0.75초이므로
  *   초당 46,080 — `nearest()` 가 예전에 한 호출에 7만 번을 돌던 것에 비하면 무시 가능하다.
  *   성기게 훑으면 덩어리 한가운데를 그냥 지나친다(옛 버그의 적중률을 더 떨어뜨리던 원인). */
-function densest(z=0){
+function densest(z=0,history=null){
   let best=-1, bs=0;                          // bs=0 에서 시작 — 점수 0(빈 3×3)은 애초에 후보가 아니다
   for(let y=1;y<P.rows-1;y++) for(let x=1;x<P.cols-1;x++){
     let s=0, n=0;
@@ -2550,6 +2575,12 @@ function densest(z=0){
       const xx=x+a,yy=y+b;
       if(xx<0||yy<0||xx>=P.cols||yy>=P.rows)continue;
       const t=P.type[yy*P.cols+xx];if(t){s+=t===BOOM?4:1;n++}
+    }
+    if(history&&n){
+      for(const prev of history.recent){
+        const gap=Math.max(Math.abs(x-prev%P.cols),Math.abs(y-Math.floor(prev/P.cols)));
+        if(gap<4)s*=.15+.21*gap
+      }
     }
     if(n>0 && s>bs){ bs=s; best=y*P.cols+x; }
   }
@@ -2588,7 +2619,27 @@ function astraRoom(row,right){
  astraMargin.set(key,result);
  return result
 }
-function astraAim(lines,history,room){
+// For a vertical gate, the cannon spans at most 1.8 radii sideways and
+// 2.4 radii inward. Use the original planet contour, including mined cells.
+function irisRoom(col,bottom){
+ const key='v'+col+':'+Number(bottom);
+ if(astraMargin.has(key))return astraMargin.get(key);
+ const x=ox+cell*(col+.5),pad=RIM_PAD+4;
+ let size=Math.min(19,(Math.min(x,VW-x)-3)/1.8);
+ for(let j=0;j<P.cols;j++){
+   const dx=(Math.abs(j-col)-.5)*cell-pad;
+   if(dx>=size*1.8)continue;
+   for(let k=0;k<P.rows;k++){
+     const row=bottom?P.rows-1-k:k;
+     if(!P.hp0[row*P.cols+j])continue;
+     const dy=(bottom?VH-oy-(row+1)*cell:oy+row*cell)-pad;
+     size=Math.min(size,Math.max(dx/1.8,dy/2.4));break
+   }
+ }
+ const result=size>=9?Math.floor(size):0;
+ astraMargin.set(key,result);return result
+}
+function lineAim(lines,history,room){
  const rows=lines.map((line,row)=>({line,row})).filter(Boolean);
  if(!rows.length)return null;
  const seq=history?.seq||0,recent=history?.recent||[];
@@ -2610,13 +2661,24 @@ function astraAim(lines,history,room){
  if(!seq)right=best.right;
  return {line:best.line,right,entry:!seq&&!!best.room,seq}
 }
-function nextAstraHistory(previous,shot,cols){
- const row=Math.floor(shot.center/cols);
- const recent=[row,...(previous?.recent||[]).filter(r=>r!==row)].slice(0,4);
- return {seq:shot.seq+1,right:shot.right,recent}
+// Keep v16's numeric Nova keys. Other hulls get separate planet histories.
+function supportKey(z){return z?P.idx+'-'+z:P.idx}
+function nextHistory(previous,shot,cols){
+ const j=shot.center,z=shot.z;
+ const line=z===0?Math.floor(j/cols):z===1?j%cols:j;
+ const recent=[line,...(previous?.recent||[]).filter(r=>r!==line)].slice(0,z===2?2:4);
+ const state={seq:shot.seq+1,right:shot.right,recent};
+ if(z===3){
+   const key=shot.flip?'down':'up';
+   const old=previous?.[key]||[];
+   state.up=previous?.up||[];state.down=previous?.down||[];
+   state[key]=[shot.diag,...old.filter(n=>n!==shot.diag)].slice(0,3)
+ }
+ return state
 }
 function planSupport(z,cols,rows,live,center,dmg,history=null,room=()=>0){
- let aim;
+ let aim,diag;
+ const seq=history?.seq||0,flip=z===3&&seq%2===1;
  const lines=[],groups=z<2?[[]]:[[],[],[]];
  if(z===2){
    const x=center%cols,y=Math.floor(center/cols);
@@ -2626,17 +2688,20 @@ function planSupport(z,cols,rows,live,center,dmg,history=null,room=()=>0){
    }
  }else{
    for(let j=0;j<cols*rows;j++)if(live(j)){
-     const key=z===0?Math.floor(j/cols):z===1?j%cols:j%cols+Math.floor(j/cols);
+     const key=z===0?Math.floor(j/cols):z===1?j%cols:(flip?cols-1-j%cols:j%cols)+Math.floor(j/cols);
      (lines[key]??=[]).push(j)
    }
-   if(!z)aim=astraAim(lines,history,room);
-   const line=aim?.line||lines.reduce((a,b)=>b.length>a.length?b:a,[]);
+   const past=z===3?{seq,recent:history?.[flip?'down':'up']||[]}:history;
+   aim=lineAim(lines,past,room);
+   if(!aim)return null;
+   const line=aim.line;
+   if(z===3)diag=lines.indexOf(line);
    center=line[Math.floor(line.length/2)];
    line.forEach((j,i)=>groups[z===3?Math.floor(3*Math.min(i,line.length-1-i)/Math.ceil(line.length/2)):0].push(j))
  }
  const count=groups.reduce((n,a)=>n+a.length,0);
  if(!count)return null;
- return {z,groups,center,right:!!aim?.right,entry:!!aim?.entry,seq:aim?.seq||0,age:0,next:0,beats:[[.55],[.24],[.32,.57,.82],[.38,.56,.74]][z],per:dmg*BAL.laserSpread/count}
+ return {z,groups,center,right:!!aim?.right,entry:!!aim?.entry,seq,diag,flip,age:0,next:0,beats:[[.55],[.24],[.32,.57,.82],[.38,.56,.74]][z],per:dmg*BAL.laserSpread/count}
 }
 function supportTick(dt){
  const v=support;if(!v)return;
@@ -2678,15 +2743,12 @@ function supportArt(g,v,xy,t,width,height,still=false,lv=S.lv.laser||1){
        const b=j*tau/6+f*2;arc(x,y,t*(.7+f*7),HULLS[z].ink,t*.2,.72,b,b+.64)
      }
    }
-   if(lv>=20&&z===3){
-     for(let j of [-1,1])path([xy(all[0]),xy(all.at(-1))].map(([X,Y])=>[X+t*j*.7,Y+t*j*.7]),HULLS[z].ink,t*.17,.83)
-   }
    if(z===0){
      // Mirror just the beam and emitter. Cell highlights stay in board coordinates.
      g.save();
      if(v.right){g.translate(width,0);g.scale(-1,1)}
      const len=v.right?width-xy(all[0])[0]+t*.48:xy(all.at(-1))[0]+t*.48;
-     const nose=v.entry?(g===ctx?astraRoom(Math.floor(center/P.cols),v.right):48):0;
+     const nose=v.entry?(g===weaponFX?astraRoom(Math.floor(center/P.cols),v.right):48):0;
      const style=(v.seq||0)%3;
      if(f<0){
        path([[0,y],[len,y]],c,1,.24+q*.36);
@@ -2730,35 +2792,65 @@ function supportArt(g,v,xy,t,width,height,still=false,lv=S.lv.laser||1){
      }
      g.restore()
    }else if(z===1){
-     const end=xy(all.at(-1))[1]+t*.4;
-     if(f<0)path([[x,0],[x,end]],c,1,.6);
-     else if(f<.22)ray([x,0],[x,end],u*(.75-3*f));
-     g.save();g.translate(x,Math.max(16,u)*(2*q-1));g.scale(Math.max(14,u),Math.max(14,u));
-     for(let m of [-1,1]){
-       g.save();g.scale(m,1);
-       hull([[.08,-1],[1.08,-1],[.74,.24],[.33,1.16],[.12,.88]],'#553d88');
-       hull([[.46,-1],[.87,-1],[.65,.18],[.36,.71]],'#9775c7');
-       hull([[.14,-1],[.56,-.8],[.25,.78],[.12,.86]],'#e2c8ff');
-       path([[.35,.87],[1.2,-.23],[1.42,-.89]],'#bbff86',.09);
-       if(lv>=20){
-         hull([[.62,.5],[1.64,-.86],[1.32,.65],[.77,1.13]],'#bb79fb');
-         path([[.85,.94],[1.52,-.52]],'#fffbd4',.12)
+     g.save();
+     if(v.right){g.translate(0,height);g.scale(1,-1)}
+     const end=v.right?height-xy(all[0])[1]+t*.4:xy(all.at(-1))[1]+t*.4;
+     const gate=v.entry?(g===weaponFX?irisRoom(center%P.cols,v.right):12):0;
+     const form=(v.seq>>1)%3;
+     if(f<0){
+       path([[x,0],[x,end]],c,1,.44);
+       const at=end*q*q;
+       for(const m of [-1,1])path([[x+m*u*.62,at-u*.55],[x,at]],'#dcff9c',1.4);
+       arc(x,at,u*(.26+.23*(1-q)),c,1.2,.87)
+     }else if(f<.22){
+       ray([x,0],[x,end],u*(.75-3*f));
+       for(let k=0;k<=form;k++){
+         const Y=end*(f/.22-k*.18);
+         if(Y<0)continue;
+         const r=t*(.47+k*.16);
+         path([[x-r,Y],[x,Y-r],[x+r,Y],[x,Y+r],[x-r,Y]],'#daff92',1.45,1-f/.22)
        }
-       g.restore()
      }
-     arc(0,.25,.59,'#bd8dff',.1);arc(0,.25,.25,'#e2ff96',.27);
-     arc(0,.25,1.06,'#fff',.06,.85,a*8,a*8+3.9);g.restore()
+     if(gate){
+       g.save();g.beginPath();g.rect(x-gate*1.8,0,gate*3.6,gate*2.4);g.clip();
+       g.translate(x,gate*(2*q-1-Math.max(0,f-.09)*15));g.scale(gate,gate);
+       for(let m of [-1,1]){
+         g.save();g.scale(m,1);
+         hull([[.08,-1],[1.08,-1],[.74,.24],[.33,1.16],[.12,.88]],'#553d88');
+         hull([[.46,-1],[.87,-1],[.65,.18],[.36,.71]],'#9775c7');
+         hull([[.14,-1],[.56,-.8],[.25,.78],[.12,.86]],'#e2c8ff');
+         path([[.35,.87],[1.2,-.23],[1.42,-.89]],'#bbff86',.09);
+         if(lv>=20){
+           hull([[.62,.5],[1.64,-.86],[1.32,.65],[.77,1.13]],'#bb79fb');
+           path([[.85,.94],[1.52,-.52]],'#fffbd4',.12)
+         }
+         g.restore()
+       }
+       arc(0,.25,.59,'#bd8dff',.1);arc(0,.25,.25,'#e2ff96',.27);
+       arc(0,.25,1.06,'#fff',.06,.85,a*8,a*8+3.9);g.restore()
+     }
+     g.restore()
    }else if(z===2){
-     if(f<0){const h=(height-y)*(1-q);path([[x,y+h],[x,y+h+1.5*u]],c,.36*u)}
+     if(f<0){
+       const [sx,sy]=[[x,height],[0,y],[x,0],[width,y]][v.seq%4];
+       const angle=Math.atan2(sy-y,sx-x),X=x+(sx-x)*(1-q),Y=y+(sy-y)*(1-q);
+       path([[X,Y],[X+1.5*u*Math.cos(angle),Y+1.5*u*Math.sin(angle)]],c,.27*u);
+       arc(X,Y,.36*u,'#a0ffeb',1.5)
+     }
      arc(x,y,u*.49,'#bffff1',u*.16);arc(x,y,u*.24,c,u*.26);
      if(f>=0)for(let k=0;k<3;k++){
        const r=(f*8-k*.56)*t;if(r>0&&r<5*t)arc(x,y,r,k===0?'#eaffff':c,Math.max(1,t*.13),1-r/(6*t))
      }
    }else{
-     const first=xy(all[0]),last=xy(all.at(-1)),d=Math.min(.5,Math.max(0,f+.09));
+     // The flattened groups are in beat order. Find geometric endpoints.
+     const ends=all.map(xy).sort((a,b)=>a[1]-b[1]);
+     const first=ends[0],last=ends.at(-1);
+     const d=.5*Math.min(1,Math.max(0,f/(beats[2]-beats[0])));
+     const angle=Math.atan2(last[1]-first[1],last[0]-first[0]);
+     if(lv>=20)for(let j of [-1,1])path([first,last].map(([X,Y])=>[X+t*j*.7,Y+(v.flip?-1:1)*t*j*.7]),HULLS[z].ink,t*.17,.83);
      path([first,last],c,1.4,.6);
-     for(const [i,j,m] of [[first,last,1],[last,first,-1]]){
-       g.save();g.translate(i[0]+(j[0]-i[0])*d,i[1]+(j[1]-i[1])*d);g.rotate(Math.PI*.75);g.scale(m*u,m*u);
+     for(const [i,j,m] of ends.length>1?[[first,last,1],[last,first,-1]]:[[first,last,1]]){
+       g.save();g.translate(i[0]+(j[0]-i[0])*d,i[1]+(j[1]-i[1])*d);g.rotate(angle);g.scale(m*u,m*u);
        hull([[-1,-.48],[.52,-.48],[1,0],[.52,.48],[-1,.48]],'#823545');
        hull([[-.6,0],[.54,-.38],[1,0],[.54,.38]],'#ffdfa0');
        path([[-1,-.47],[.53,-.47]],'#ff6647',.18);g.restore()
@@ -2935,7 +3027,10 @@ function weaponTone(id,preview=false,priority=false){
   o.start(t);o.stop(t+d+.01)
 }
 function visualLife(z,id){return [FX_LIFE,{drill:.32,scatter:.22,chain:.6,mortar:.68},{drill:.22,scatter:.43,chain:.4,mortar:.57},{drill:.2,scatter:.33,chain:.54,mortar:.86}][z][id]||FX_LIFE[id]}
-function shoot(o){ weaponTone(o.k); if(shots.length>=SHOT_CAP) return; o.l=o.L=visualLife(hullId(),o.k); shots.push(o); }
+function volleyKey(id){return 'fx_'+hullId()+'_'+id}
+function shoot(o){
+ const key=volleyKey(o.k);o.seq=cool[key]||0;cool[key]=o.seq+1;
+ weaponTone(o.k); if(shots.length>=SHOT_CAP) return; o.l=o.L=visualLife(hullId(),o.k); shots.push(o); }
 // Read-only inspection of the upcoming Astra shot.
 function laserRow(){
  const v=planSupport(0,P.cols,P.rows,i=>P.type[i],0,0,S.astraLog[P.idx],astraRoom);
@@ -2947,7 +3042,8 @@ function fire(id, dmg){
   const z=hullId();
   if(z&&['drill','scatter','chain'].includes(id)){
     const i=nearest(ship.x,ship.y,true);if(i<0)return;
-    const cells=localTargets(i,z,id,P.cols,P.rows,j=>P.type[j]!==EMPTY);
+    const seq=cool[volleyKey(id)]||0;
+    const cells=localTargets(i,z,id,P.cols,P.rows,j=>P.type[j]!==EMPTY,seq);
     const data={k:id,x:ship.x,y:ship.y};
     if(id==='drill')data.i=cells[0];
     else if(id==='scatter')data.pts=cells.map(i=>({i}));
@@ -3012,9 +3108,10 @@ function fire(id, dmg){
     for(const j of live)chain+=hit(j,dmg*9/areas[z].length,0);
     shoot({k:id,x:ship.x,y:ship.y,i,live})
   }else if(id==='laser'){
-    const history=S.astraLog[P.idx];
-    support=planSupport(z,P.cols,P.rows,j=>P.type[j],z===2?densest():0,dmg,history,astraRoom);
-    if(!z&&support)S.astraLog[P.idx]=nextAstraHistory(history,support,P.cols);
+    const key=supportKey(z),history=S.astraLog[key];
+    const room=[astraRoom,irisRoom][z];
+    support=planSupport(z,P.cols,P.rows,j=>P.type[j],z===2?densest(0,history):0,dmg,history,room);
+    if(support)S.astraLog[key]=nextHistory(history,support,P.cols);
   }
   recordChain(chain)
 }
@@ -3581,10 +3678,42 @@ function drawFlash(){
 }
 
 // One renderer for the firing range and live combat. Only the caller chooses targets.
-function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=false,lv=S.lv[id]||1){
+function irisGlyph(g,x,y,r,angle,color){
+ if(g===weaponFX){
+   const radius=r*1.35;
+   const x0=Math.max(0,Math.floor((x-radius-ox)/cell)),x1=Math.min(P.cols-1,Math.floor((x+radius-ox)/cell));
+   const y0=Math.max(0,Math.floor((y-radius-oy)/cell)),y1=Math.min(P.rows-1,Math.floor((y+radius-oy)/cell));
+   for(let j=y0;j<=y1;j++)for(let i=x0;i<=x1;i++)if(P.type[j*P.cols+i]){
+     g.save();g.strokeStyle=color;g.lineWidth=1.2;g.beginPath();
+     g.arc(x,y,r*.58,angle+.42,angle+5.86);g.stroke();g.restore();return
+   }
+ }
+ relic(g,1,0,x,y,r,angle-Math.PI/2)
+}
+function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=false,lv=S.lv[id]||1,seq=0){
  if(!targets.length)return;
  const w=WBY[id],h=HULLS[z],col=weaponColor(w,z),hi=h.light;
  const [sx,sy]=source,[x,y]=targets[0],tau=Math.PI*2,t=unit;
+ const sign=seq%2?-1:1;
+ const width=g.canvas.width/g.getTransform().a,height=g.canvas.height/g.getTransform().d;
+ const bound=(n,max)=>Math.max(.65*t,Math.min(max-.65*t,n));
+ // Level trails and projectiles must use the same muzzle, including mirrored shots.
+ function origin(X,Y,j){
+   if(!z)return source;
+   if(z===3)return [sign>0?width:0,Y];
+   if(z===1){
+     const a=id==='scatter'?[-2.26,-.88,Math.PI/2][seq%3]+Math.floor(seq/3)*Math.PI:
+        [-Math.PI/2,0,Math.PI/2,Math.PI][seq%4];
+     const offset=[3.4*t*Math.cos(a),3.4*t*Math.sin(a)];
+     return [X,Y].map((v,i)=>{
+       const end=v+offset[i],limit=i?height:width;
+       return bound(end<t||end>limit-t?v-offset[i]:end,limit)
+     })
+   }
+   const side=id==='scatter'?(j?-sign:sign):sign;
+   const a=seq%4<2?Math.PI*.34:Math.PI*.66;
+   return [bound(X+side*4*t*Math.cos(a),width),bound(Y+side*4*t*Math.sin(a),height)]
+ }
  const amp=outputFX(lv),stroke=Math.max(1,t*.115)*amp,fade=Math.min(1,(1-p)*2.4);
  g.save();g.lineJoin=g.lineCap='round';
  function line(points,c=col,b=stroke,opacity=1){
@@ -3648,12 +3777,13 @@ function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=fals
    for(const [X,Y] of targets)dot(X,Y,Math.max(.8,t*.22),col)
  }else if(id==='drill'||id==='scatter'){
    const scatter=id==='scatter',q=Math.min(1,p/.63);
-   const height=g.canvas.height/g.getTransform().d,width=g.canvas.width/g.getTransform().a;
+
    targets.forEach(([X,Y],j)=>{
      const u=Math.max(0,Math.min(1,(p-(z===3?j*.09:0))/.57));
      const v=z===3?u:q;
+     const [A,B]=origin(X,Y,j),dir=Math.atan2(Y-B,X-A);
      if(z===0){
-       const path=a=>arc(sx,sy,X,Y,t*(scatter?[0,-1.65,1.65][j]:0),a);
+       const path=a=>arc(sx,sy,X,Y,t*sign*(scatter?[.28,-1.65,1.65][(j+seq)%3]:.32),a);
        if(v<1){
          const [bx,by]=path(v),[ax,ay]=path(Math.max(0,v-.05));
          glow(bx,by,t*.92,col);trail(path,v);
@@ -3661,22 +3791,25 @@ function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=fals
          else{const rot=Math.atan2(by-ay,bx-ax);line([[bx,by],[bx-Math.cos(rot)*t*.52,by-Math.sin(rot)*t*.52]],'#fff',stroke*1.8)}
        }
      }else if(z===1){
-       const start=Math.max(t,Y-3*t);
-       if(!scatter)relic(g,1,0,X,start,t*.92*(1-.3*p));
-       const b=start+(Y-start)*v;
-       if(scatter)relic(g,1,1,X,b,t*.83,Math.PI);
-       else if(v>.18)beam([[X,start+t*.4],[X,b]]);
-       if(v===1)seal(X,Y,t*(.6+p*.36),p*4)
+       const pt=arc(A,B,X,Y,scatter?sign*t*.45:0,v);
+       if(scatter){
+         line([[A,B],pt],hi,stroke*.69,.55);
+         relic(g,1,1,...pt,t*.66,dir+Math.PI/2)
+       }else{
+         if(v>.18)beam([[A,B],pt]);
+         // A large eye only materializes in free space.
+         irisGlyph(g,A,B,t*.81,dir,hi)
+       }
+       if(v===1)seal(X,Y,t*(.6+p*.36),sign*p*4)
      }else if(z===2){
-       const start=Math.min(height,Y+4*t);
-       const bx=X+(scatter?(j?-1:1)*t*1.7*(1-v):0),by=start+(Y-start)*v;
-       line([[bx,start],[bx,by]],hi,stroke,.66);
-       relic(g,2,scatter?1:0,bx,by,t*.63,-Math.PI/2);
+       const pt=arc(A,B,X,Y,t*(j?-sign:sign)*.65,v);
+       line([[A,B],arc(A,B,X,Y,sign*t*.32,v*.52),pt],hi,stroke,.66);
+       relic(g,2,scatter?1:0,...pt,t*.63,dir);
        if(v===1)ring(X,Y,t*(p-.57)*3.5,hi)
      }else{
-       const bx=X+(width-X)*(1-v)**2;
-       g.setLineDash([t*.28,t*.26]);line([[X,Y],[width,Y]],col,stroke,.66);g.setLineDash([]);
-       relic(g,3,scatter?1:0,bx,Y,t*.7,scatter?-.4*(1-v):Math.PI)
+       const bx=X+(A-X)*(1-v)**2;
+       g.setLineDash([t*.28,t*.26]);line([[X,Y],[A,Y]],col,stroke,.66);g.setLineDash([]);
+       relic(g,3,scatter?1:0,bx,Y,t*.7,scatter?-sign*.4*(1-v):dir)
      }
      if(v===1)impact(X,Y,p,scatter?.83:1)
    })
@@ -3685,20 +3818,24 @@ function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=fals
      const center=targets.reduce((s,[X,Y])=>[s[0]+X/targets.length,s[1]+Y/targets.length],[0,0]);
      const pts=targets.map(([X,Y],i)=>[X+(i===1?-1:1)*t*(1-p),Y+(i?1:-1)*t*(1-p)]);
      beam([...pts,pts[0]]);for(const pt of pts)seal(...pt,t*.41,p*3);
-     relic(g,1,0,center[0],center[1]-1.6*t,t*.89)
+     const a=seq*Math.PI/2;
+     irisGlyph(g,bound(center[0]+Math.sin(a)*1.8*t,width),bound(center[1]-Math.cos(a)*1.8*t,height),t*.78,a+Math.PI/2,hi)
    }else if(z===2){
-     for(let j=0;j<3;j++)if(p>j*.16)ring(x,y,(p-j*.16)*2.1*t,j?col:hi,0,tau,stroke*(1.6-j*.25));
+     for(let j=0;j<3;j++)if(p>j*.16){
+       const a=(sign>0?0:Math.PI)+p*.4;
+       ring(x,y,(p-j*.16)*2.1*t,j?col:hi,a-2.53,a+2.53,stroke*(1.6-j*.25))
+     }
      for(const pt of targets)impact(...pt,p,.62)
    }else if(z===3){
      const ys=targets.map(a=>a[1]);
-     line([[x-t,Math.min(...ys)-t],[x-t,Math.max(...ys)+t]],hi,stroke);
-     targets.forEach(([X,Y],i)=>{if(p>=i*.18){beam([[X-t,Y],[X,Y]]);stamp(X,Y,t*.41)}})
+     line([[x-sign*t,Math.min(...ys)-t],[x-sign*t,Math.max(...ys)+t]],hi,stroke);
+     targets.forEach(([X,Y],i)=>{if(p>=i*.18){beam([[X-sign*t,Y],[X,Y]]);stamp(X,Y,t*.41)}})
    }else{
      let A=source;
      targets.forEach(([X,Y],j)=>{
        if(p>=j*.2){
          const [a,b]=A,pts=[A];
-         for(let k=1;k<6;k++)pts.push(arc(a,b,X,Y,t*.51*Math.sin(k*8+Math.floor(p*11)),k/6));
+         for(let k=1;k<6;k++)pts.push(arc(a,b,X,Y,t*.51*Math.sin(k*8+Math.floor(p*11)+seq*2.4),k/6));
          beam([...pts,[X,Y]]);impact(X,Y,p,.95)
        }
        A=[X,Y]
@@ -3714,11 +3851,13 @@ function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=fals
  }else if(id==='mortar'){
    const q=Math.min(1,p/.48),f=(p-.48)/.52;
    if(z===0){
-     const point=v=>[x+Math.min(4*t,x)*(.99-v),y-Math.min(y,5*t)*(1-v)];
+     const hand=x<2*t?-1:x>width-2*t?1:sign;
+     const altitude=y<2*t?-1:1;
+     const point=v=>[x-hand*Math.min(4*t,hand>0?x:width-x)*(1-v),y-altitude*Math.min(altitude>0?y:height-y,5*t)*(1-v)];
      if(q<1){
        for(let j=0;j<3;j++){
          const [X,Y]=point(q);
-         line([[X+t*(1+j*.45),Y-t*(1.65-j*.28)],[X,Y]],j===1?'#fff7aa':col,stroke*(2-j*.4))
+         line([[X-hand*t*(1+j*.45),Y-altitude*t*(1.65-j*.28)],[X,Y]],j===1?'#fff7aa':col,stroke*(2-j*.4))
        }
        glow(...point(q),t*1.2,col);relic(g,0,4,...point(q),t*.76)
      }else{
@@ -3728,16 +3867,17 @@ function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=fals
        }
      }
    }else if(z===1){
-     seal(x,y,t*(2.75-q),q*Math.PI*.5);
-     for(let j=0;j<4;j++){const a=j*tau/4;beam([[x,y],[x+t*2.46*q*Math.cos(a),y+t*2.46*q*Math.sin(a)]],col,stroke*1.5)}
+     seal(x,y,t*(2.75-q),sign*q*Math.PI*.5);
+     for(let j=0;j<4;j++){const a=j*tau/4,k=Math.max(0,Math.min(1,q*1.6-((j+seq)%4)*.19));beam([[x,y],[x+t*2.46*k*Math.cos(a),y+t*2.46*k*Math.sin(a)]],col,stroke*1.5)}
    }else if(z===2){
      for(const m of [-1,1])for(const n of [-1,1]){
-       beam([[x,y],[x+t*1.1*q*m,y+t*.69*q*n],[x+t*2.34*q*m,y+t*2.34*q*n]],hi);
+       beam([[x,y],[x+t*(sign>0?1.1:.69)*q*m,y+t*(sign>0?.69:1.1)*q*n],[x+t*2.34*q*m,y+t*2.34*q*n]],hi);
        ring(x+2*t*q*m,y+2*t*q*n,.38*t,col)
      }
      ring(x,y,t*(1+p),col)
    }else{
-     const Y=y-t*(.5+(1-q)*3.3);
+     const side=y<t*4?-1:y>height-t*4?1:sign;
+     const Y=y-t*(.5+side*(1-q)*3.3);
      g.strokeStyle=col;g.lineWidth=stroke*1.7;g.strokeRect(x-t*2.46,Y-t*.94,4.92*t,1.88*t);
      if(q<1)relic(g,3,4,x,Y,t*.87);
      else line([[x-t*.69,Y],[x-.23*t,Y+t*.5],[x+t*.78,Y-.53*t]],hi,stroke*2.35)
@@ -3748,10 +3888,10 @@ function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=fals
  if(lv>=20&&!reduced){
    const energy=1+(S.grade-1)*.28,style=lv>=40?'#ffe693':hi;
    if(id==='drill'||id==='scatter'){
-     const width=g.canvas.width/g.getTransform().a,height=g.canvas.height/g.getTransform().d;
+
      const q=Math.min(1,p/.66);
-     for(const [X,Y] of targets){
-       const start=[[sx,sy],[X,Math.max(t,Y-3*t)],[X,Math.min(height,Y+4*t)],[width,Y]][z];
+     for(const [j,[X,Y]] of targets.entries()){
+       const start=origin(X,Y,j);
        for(let m of [-1,1]){
          const path=[];
          for(let k=0;k<=12;k++){
@@ -3806,6 +3946,9 @@ function drawFx(){
   const z=hullId(),small=motionLevel()===0;
   Object.assign(fxStat,{prims:0,muzzle:null,charge:null,saw:null,sweep:null,flash:null,zone:zoneNow(),hull:z});
   if(!small)drawFlash();
+  if(!shots.length&&!support&&!skillEvent&&!S.slots.includes('saw')){drawSweep();return}
+  const g=weaponFX;
+  g.clearRect(0,0,VW,VH);
   const xy=i=>[gx(i),gy(i)];
   for(const s of shots){
     const p=1-Math.max(0,s.l)/s.L;
@@ -3816,20 +3959,24 @@ function drawFx(){
       case 'chain': targets=s.cells.map(xy);break;
       case 'mortar': targets=[xy(s.i),...s.live.map(xy)];break;
     }
-    if(targets) traceWeapon(ctx,z,s.k,cell,src,targets,p,0,true,small);
+    if(targets) traceWeapon(g,z,s.k,cell,src,targets,p,0,true,small,S.lv[s.k]||1,s.seq);
   }
-  if(support)supportArt(ctx,support,xy,cell,VW,VH,small);
-  if(skillEvent)drawSkill(ctx,skillEvent,xy,cell,small);
+  if(support)supportArt(g,support,xy,cell,VW,VH,small);
+  if(skillEvent)drawSkill(g,skillEvent,xy,cell,small);
   if(S.slots.includes('saw')){
     const [dx,dy]=orbitPoint(z,sawA),x=ship.x+dx*cell,y=ship.y+dy*cell;
     if(!small&&sawBite>0){
-      ctx.save();ctx.fillStyle=cutters[z].edge;ctx.globalAlpha=Math.min(.44,sawBite*4);
-      for(const i of sawCells)ctx.fillRect(gx(i)-cell*.45,gy(i)-cell*.45,cell*.9,cell*.9);
-      ctx.restore()
+      g.save();g.fillStyle=cutters[z].edge;g.globalAlpha=Math.min(.44,sawBite*4);
+      for(const i of sawCells)g.fillRect(gx(i)-cell*.45,gy(i)-cell*.45,cell*.9,cell*.9);
+      g.restore()
     }
-    traceWeapon(ctx,z,'saw',cell,[ship.x,ship.y],[[x,y]],0,sawA,sawBite>0,small);
+    traceWeapon(g,z,'saw',cell,[ship.x,ship.y],[[x,y]],0,sawA,sawBite>0,small);
     fxStat.saw={x,y,n:cutters[z].n,ro:cell*1.32}
   }
+  g.save();g.globalCompositeOperation='destination-out';
+  g.drawImage(fxMask.canvas,ox,oy,cell*P.cols,cell*P.rows);
+  g.restore();
+  ctx.drawImage(g.canvas,0,0,g.canvas.width/DPR,g.canvas.height/DPR);
   drawSweep();
 }
 
@@ -5023,32 +5170,36 @@ function renderRange(t){
     c.fillStyle=cutters[z].edge;c.font='bold 12px system-ui';c.textAlign='center';c.fillText(w.name,251,117);return
   }
   const cols=10,rows=7,xy=i=>[139+(i%cols)*16,17+Math.floor(i/cols)*16];
-  const live=i=>![0,1,9,33,36,60,69].includes(i);
+  const live=i=>![0,1,9,33,36,60,69].includes(i)&&
+    !(z===1&&id==='laser'&&(i<20||i>=50));
   for(let i=0;i<cols*rows;i++)if(live(i)){
     const [x,y]=xy(i);c.fillStyle=i%4?'#203856':'#2c5275';c.fillRect(x-7,y-7,14,14);
     c.fillStyle='#426587';c.fillRect(x-7,y-7,14,1)
   }
   c.save();c.translate(38,40);drawHull(c,50,z,S.grade,0);c.restore();
   const times=kit(w)[1],cycle=times.reduce((a,b)=>a+b),speed=id==='laser'?1.6:Math.max(1.25,1.17/cycle);
+  const repeat=motionLevel()?Math.floor(t/speed/cycle):0;
   let elapsed=t/speed%cycle;
   for(let j=0;j<times.length;j++){
     if(elapsed<0)break;
+    const seq=repeat*times.length+j;
     if(id==='laser'){
-      const seq=motionLevel()?Math.floor(t/speed/cycle):0;
-      if(!z&&(!previewShot||previewShot.seq!==seq)){
-        previewShot=planSupport(0,cols,rows,live,34,1,previewHistory,(row,right)=>!right&&row===1?48:0);
+      if(elapsed>(z===1?.48:z===0?1:1.28)){elapsed-=times[j];continue}
+      if(!previewShot||previewShot.seq!==seq){
+        const room=(row,right)=>z===0?!right&&row===1?48:0:z===1?12:0;
+        previewShot=planSupport(z,cols,rows,live,[34,22,46,27][seq%4],1,previewHistory,room);
         previewShot.seq=seq;
-        previewHistory=nextAstraHistory(previewHistory,previewShot,cols)
+        previewHistory=nextHistory(previewHistory,previewShot,cols)
       }
-      const v=z?planSupport(z,cols,rows,live,34,1):previewShot;
+      const v=previewShot;
       v.age=motionLevel()?elapsed:v.beats[0]+.03;
       if(v.age<v.beats.at(-1)+(z===1?.23:.44))supportArt(c,v,xy,16,320,129,false,demoLv);
     }else{
       const p=motionLevel()?elapsed/visualLife(z,id):.6;
       if(p<1){
         let targets=id==='mortar'?[34,...areaTargets(34,z,cols,rows).filter(live)]:
-          !z&&id==='chain'?[30,21,32]:!z&&id==='scatter'?[30,21,41]:localTargets(30+j*10,z,id,cols,rows,live);
-        traceWeapon(c,z,id,16,[84,65],targets.map(xy),p,0,true,false,demoLv);
+          !z&&id==='chain'?[30,21,32]:!z&&id==='scatter'?[30,21,41]:localTargets(30+j*10,z,id,cols,rows,live,seq);
+        traceWeapon(c,z,id,16,[84,65],targets.map(xy),p,0,true,false,demoLv,seq);
       }
     }
     elapsed-=times[j]

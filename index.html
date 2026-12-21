@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06070d">
-<meta name="cb-version" content="14">
+<meta name="cb-version" content="15">
 <title>CORE BREAKER</title>
 <style>
 /* ──────────────────────────────────────────────────────────────
@@ -384,6 +384,15 @@ dialog footer{display:flex;gap:8px}dialog button{flex:1;min-height:46px;border-r
 #steps span:last-child{color:#c4dffd}
 #gunTabs img{height:28px;width:28px}
 #gunSpec h4{margin-bottom:3px}
+#modelStrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#080f1f;border-radius:8px;margin:0 0 14px;padding:5px 0 9px;font-size:11px;text-align:center;color:#dce7ff}
+#modelStrip canvas{display:block;width:100%;max-width:100px;margin:auto}
+#lvTabs{display:flex;gap:5px}
+#lvTabs button{flex:1;min-height:44px;background:#0a1528;color:#bcd0ea;border:1px solid #314666;border-radius:8px;font:600 12px system-ui}
+#lvTabs button span{display:block;color:var(--hue);font-size:11px}
+#lvTabs button[aria-pressed=true]{border-color:var(--hue);background:#16314a;color:#fff}
+.levelLine{font-size:11px;color:var(--hue);margin-top:2px}
+#signal[data-type=boost],#signal[data-type=drive]{color:#fff1a1;background:linear-gradient(110deg,#422157,#154153)}
+#ovb .levelHelp,#steps small{font-size:11px;line-height:1.5;color:var(--hue);word-break:keep-all}
 </style>
 </head>
 <body>
@@ -579,25 +588,25 @@ function orbit(g,z,t,sx,sy,x,y,a,bite,still){
 const FLEET=[
  {name:'노바 윙',callsign:'NW-01 / NOVA WING',type:'항로 개척기',home:'오로라 조선소',
  story:'마지막 피난선이 지나갈 길을 연다. 길이 막히면 초공간 너머의 모선 아스트라에 지원을 요청한다.',
- ranks:['루키','에이스','오버드라이브'],parts:['기본 프레임','윙 전개','클로 전개'],
+ ranks:['루키','에이스','오버드라이브'],parts:['기본 프레임','윙 전개','트윈 캐논'],
  guns:['스타 핀','델타 러시','아크 팽','문 커터','오빗 브레이크','아스트라 콜'],
  en:['STAR PIN','DELTA RUSH','ARC FANG','MOON CUTTER','ORBIT BREAK','ASTRA CALL'],
  lore:['항로를 표시하던 별빛 핀을 레일에 얹었다.','세 기의 소형 로켓이 날개를 펴고 갈라진다.','끊어진 항로를 전류로 잇는 번개 채찍.',cutters[0].note,'견인 빔으로 소행성의 궤도를 꺾어 내리꽂는다.','지원 신호를 받은 모선 아스트라가 차원 경계로 뱃머리를 내민다.']},
  {name:'이리스',callsign:'IR-07 / IRIS',type:'봉인 사역기',home:'사일런트 채플',
  story:'파일럿의 이름을 기억하는 마지막 눈. 공간에 틈을 열어 사라진 함대의 무장을 불러낸다.',
- ranks:['위스프','트윈 아이','세라프'],parts:['외눈','보조 안구 전개','감시망 전개'],
+ ranks:['위스프','트윈 아이','세라프'],parts:['외눈','보조 안구 전개','헤일로 전개'],
  guns:['이블 아이','헥스 레인','트라이 베일','루나 시클','크로스 록','헤븐즈 게이트'],
  en:['EVIL EYE','HEX RAIN','TRI VEIL','LUNA SICKLE','CROSS LOCK','HEAVEN’S GATE'],
  lore:['공간의 틈에서 시선이 꽂힌다.','이름을 지우는 수정 파편이 비처럼 쏟아진다.','사라진 부대의 표식을 세 꼭짓점에 묶는다.',cutters[1].note,'두 개의 별자리를 포개어 출구를 잠근다.','폐기된 성당 전함의 포신을 하늘에 불러낸다.']},
  {name:'네리드',callsign:'ND-05 / NEREID',type:'심해 탐사기',home:'블루 어비스',
  story:'별고래가 남긴 뼈 사이에서 조난 신호를 찾는다. 우주 해류에 실린 노래가 탐사기의 무기다.',
- ranks:['다이버','시커','레비아탄'],parts:['탐조등','탐사 암 2기','탐사 암 4기'],
+ ranks:['다이버','시커','레비아탄'],parts:['탐조등','탐사 암 2기','중장갑 암 4기'],
  guns:['리프 스피어','버블 트랩','에코 펄스','타이드 로터','딥 크랙','사이렌 송'],
  en:['REEF SPEAR','BUBBLE TRAP','ECHO PULSE','TIDE ROTOR','DEEP CRACK','SIREN SONG'],
  lore:['해류를 타고 두 자루의 작살이 솟구친다.','탐사 부표가 광맥의 양 끝에서 터진다.','울림이 양옆의 골편까지 번진다.',cutters[2].note,'수압이 별의 외피를 대각선으로 찢는다.','우주 심해에서 들려오는 세 음절의 노래.']},
  {name:'레드 테이프',callsign:'RT-99 / RED TAPE',type:'화물 회수기',home:'제7항만 클레임 센터',
  story:'은하 끝까지 반송 화물을 추적한다. 항만의 서류 처리 장비를 개조해 행성째 포장한다.',
- ranks:['인턴','매니저','디렉터'],parts:['스탬프','수납부 확장','대형 프레스'],
+ ranks:['인턴','매니저','디렉터'],parts:['스탬프','수납부 확장','레드 아머'],
  guns:['펀치 인','러브 레터','블랙 리스트','페이퍼 소','파이널 스탬프','컷오프'],
  en:['PUNCH IN','LOVE LETTER','BLACKLIST','PAPER SAW','FINAL STAMP','CUT OFF'],
  lore:['우주 화물의 인수증에 구멍을 낸다.','연체 통지서를 한 번 더 보낸다.','회수 대상의 이름을 위아래로 긋는다.',cutters[3].note,'행성의 소유권 위에 반송 도장을 찍는다.','거대한 재단기가 항만의 경계선을 도려낸다.']}
@@ -1908,11 +1917,60 @@ const slotCount = ()=> Math.min(BAL.slotsMax, BAL.slotsStart + S.perk.slot);
 const offlineH  = ()=> BAL.offlineCapH + S.perk.off*0.5;
 
 /* 무기 수치 */
-function wDmg(id){
-  const w=WBY[id], lv=S.lv[id]||0;
-  if(!lv) return 0;
-  return w.dps * Math.pow(lv, BAL.dmgPow) * perkDmg();
+// Recompute from the purchased level. Loading, switching hulls and prestige never
+// apply the same bonus twice. A 20-level boundary adds two increments, not three.
+function levelBonus(lv,grade=S.grade){
+ return (Math.floor(lv/10)+Math.floor(lv/20))*[0,4,6,8][grade]
 }
+function nextLevel(lv){return 10*(1+Math.floor(lv/10))}
+function levelPower(id,lv,grade=S.grade){
+ return WBY[id].dps*Math.pow(lv,BAL.dmgPow)*perkDmg()*(1+levelBonus(lv,grade)/100)
+}
+function levelLine(lv){
+ const next=nextLevel(lv),pct=levelBonus(lv);
+ return (pct?'현재 +'+pct+'% · ':'')+'Lv.'+next+'에 +'+levelBonus(next)+'%'
+}
+// Only presentation saturates. Damage keeps advancing.
+function outputFX(lv,grade=S.grade){
+ return 1+.82*(1-Math.exp(-levelBonus(lv,grade)/22))
+}
+function overdrive(g,z,id,x,y,t,p,lv,still=false){
+ if(lv<10||still)return;
+ const amp=outputFX(lv),r=t*amp,h=HULLS[z],color=weaponColor(WBY[id],z);
+ const flare=lv>=20,phase=2*Math.PI*p+(Math.floor(lv/10)%6)*.44;
+ g.save();g.translate(x,y);
+ g.globalCompositeOperation='lighter';
+ const R=r*(.84+.35*Math.sin(Math.PI*p));
+ const light=g.createRadialGradient(0,0,0,0,0,R);
+ light.addColorStop(0,'#ffffff');light.addColorStop(.25,color);light.addColorStop(1,color+'00');
+ g.globalAlpha=(.31+(amp-1)*.42)*(1-p*.76);g.fillStyle=light;g.fillRect(-R,-R,R*2,R*2);
+ g.globalCompositeOperation='source-over';
+ g.lineWidth=Math.max(.85,t*.074);
+ const n=flare?4+S.grade*2+Math.min(4,Math.floor(lv/30)):2+S.grade;
+ for(let j=0;j<n;j++){
+   const a=phase*.23+j*2*Math.PI/n,b=r*(.53+p*(.47+(j%3)*.12)),L=r*(j%2?.14:.35);
+   g.strokeStyle=j%2?h.light:'#fff5c5';g.globalAlpha=Math.min(.96,(1-p)*2.2);
+   g.beginPath();g.moveTo(Math.cos(a)*b,Math.sin(a)*b);g.lineTo(Math.cos(a)*(b+L),Math.sin(a)*(b+L));g.stroke()
+ }
+ if(lv>=40){
+   g.save();g.rotate(-phase*.27);
+   for(let m=0;m<4;m++){
+     g.rotate(Math.PI*.5);g.fillStyle='#ffe597';g.beginPath();
+     g.moveTo(r*.45,0);g.lineTo(r*1.04,r*.09);g.lineTo(r*(1.35+S.grade*.13),0);g.lineTo(r*1.04,-r*.09);g.fill()
+   }
+   g.restore()
+ }
+ if(flare){
+   g.strokeStyle=h.ink;g.lineWidth=Math.max(1,t*.095);
+   for(let i=0;i<3;i++){
+     const a=i*2.094-phase*.53;
+     g.beginPath();g.arc(0,0,r*(.55+.41*p),a,a+1.26);g.stroke()
+   }
+ }
+ g.restore()
+}
+
+function wDmg(id){return levelPower(id,S.lv[id]||0)}
 function wCost(id){
   const w=WBY[id], lv=S.lv[id]||0;
   return Math.ceil(w.cost * Math.pow(BAL.costGrow, lv));
@@ -2533,7 +2591,7 @@ function supportTick(dt){
  }
  if(v.age>=v.beats.at(-1)+(v.z===1?.24:.45))support=null
 }
-function supportArt(g,v,xy,t,width,height,still=false){
+function supportArt(g,v,xy,t,width,height,still=false,lv=S.lv.laser||1){
  const {z,groups,age:a,beats,center}=v,all=groups.flat(),[x,y]=xy(center),c=HULLS[z].colors[5];
  const q=Math.min(1,a/beats[0]),f=a-beats[0],u=Math.max(7,Math.min(18,t)),tau=2*Math.PI;
  g.save();g.lineCap='round';g.lineJoin='round';
@@ -2547,9 +2605,22 @@ function supportArt(g,v,xy,t,width,height,still=false){
    g.globalAlpha=alpha;g.beginPath();g.arc(X,Y,r,start,end);g.strokeStyle=col;g.lineWidth=w;g.stroke()
  }
  function ray(A,B,w){
+   w*=outputFX(lv);
+   if(lv>=20)for(const m of [-1,1]){
+     const d=z===0?[0,m*t*.79]:[m*t*.79,0];
+     path([A,B].map(([x,y])=>[x+d[0],y+d[1]]),HULLS[z].light,t*.08,.86)
+   }
    path([A,B],c,w*2,.28);path([A,B],c,w);path([A,B],'#fff',w*.42)
  }
  if(!still){
+   if(lv>=20&&z===2&&f>=0){
+     for(let j=0;j<6;j++){
+       const b=j*tau/6+f*2;arc(x,y,t*(.7+f*7),HULLS[z].ink,t*.2,.72,b,b+.64)
+     }
+   }
+   if(lv>=20&&z===3){
+     for(let j of [-1,1])path([xy(all[0]),xy(all.at(-1))].map(([X,Y])=>[X+t*j*.7,Y+t*j*.7]),HULLS[z].ink,t*.17,.83)
+   }
    if(z===0){
      const len=Math.max(1,xy(all.at(-1))[0]+t*.48);
      const nose=Math.min(Math.max(44,u*4.6),width*.24);
@@ -2563,6 +2634,11 @@ function supportArt(g,v,xy,t,width,height,still=false){
        hull([[-5,.16],[0,.16],[-.19,.42],[-2,.55],[-5,1.44]],m===1?'#964581':'#ffb4de');
        hull([[-5,.8],[-1.2,.52],[-.48,.77],[-2,1.42],[-5,2.25]],m===1?'#7a235b':'#e54b9e');
        path([[-3,1.67],[-1.1,1],[-.53,.77]],'#ffb8d1',.09);
+       if(lv>=20){
+         hull([[-3.9,1.13],[-.44,1.05],[.44,.68],[-.28,1.51],[-3.45,2.08]],'#ffb44c');
+         hull([[-2.72,1.36],[-.24,1.13],[.39,.76],[-.42,1.37]],'#f1fffd');
+         path([[-1.9,1.6],[-.42,1.37]],'#583059',.15)
+       }
        for(let j=0;j<4;j++)path([[-1.2-j*.38,.68+j*.09],[-1.41-j*.38,.89+j*.09]],q*4>=j?'#80ffff':'#522347',.11);
        g.restore()
      }
@@ -2577,7 +2653,12 @@ function supportArt(g,v,xy,t,width,height,still=false){
        hull([[.08,-1],[1.08,-1],[.74,.24],[.33,1.16],[.12,.88]],'#553d88');
        hull([[.46,-1],[.87,-1],[.65,.18],[.36,.71]],'#9775c7');
        hull([[.14,-1],[.56,-.8],[.25,.78],[.12,.86]],'#e2c8ff');
-       path([[.35,.87],[1.2,-.23],[1.42,-.89]],'#bbff86',.09);g.restore()
+       path([[.35,.87],[1.2,-.23],[1.42,-.89]],'#bbff86',.09);
+       if(lv>=20){
+         hull([[.62,.5],[1.64,-.86],[1.32,.65],[.77,1.13]],'#bb79fb');
+         path([[.85,.94],[1.52,-.52]],'#fffbd4',.12)
+       }
+       g.restore()
      }
      arc(0,.25,.59,'#bd8dff',.1);arc(0,.25,.25,'#e2ff96',.27);
      arc(0,.25,1.06,'#fff',.06,.85,a*8,a*8+3.9);g.restore()
@@ -2600,6 +2681,10 @@ function supportArt(g,v,xy,t,width,height,still=false){
  }
  groups.forEach((cells,i)=>{
    const dt=a-beats[i];if(dt<0||dt>.2)return;
+   if(cells.length&&lv>=10&&!still){
+     const marks=lv>=20?[cells[0],cells[Math.floor(cells.length/2)],cells.at(-1)]:[cells[Math.floor(cells.length/2)]];
+     for(const j of new Set(marks))overdrive(g,z,'laser',...xy(j),t,dt*5,lv)
+   }
    g.globalAlpha=(1-dt*5)*.85;g.fillStyle=still?c:'#ffffff';
    for(const j of cells){const [X,Y]=xy(j);g.fillRect(X-t*.38,Y-t*.38,t*.76,t*.76)}
  });
@@ -2668,6 +2753,32 @@ function drawSkill(g,e,xy,t,still=false){
  }
  if(!still){
    g.translate(x,y);
+   if(grade===3){
+     g.save();g.strokeStyle=h;g.fillStyle=h;
+     if(z===0){
+       const a=r*(.64+p*.76);
+       for(let k=0;k<6;k++){
+         g.rotate(tau/6);g.beginPath();g.moveTo(-.13*a,0);g.lineTo(0,-a);g.lineTo(.13*a,0);g.fill()
+       }
+       g.beginPath();g.arc(0,0,a*.64,0,tau);g.stroke();g.fillStyle='#fff3c0';g.beginPath();g.arc(0,0,.29*a,0,tau);g.fill()
+     }else if(z===1){
+       for(let k=0;k<5;k++){
+         const a=k*tau/5+p*1.4;
+         relic(g,1,0,r*1.37*Math.cos(a),r*1.37*Math.sin(a),t*.84,a)
+       }
+     }else if(z===2){
+       for(let k=0;k<4;k++){
+         g.strokeStyle=k%2?c:'#66aaff';g.beginPath();g.ellipse(0,r*(1.36-k*.62-p*.82),r*(1.72-.1*k),r*.39,0,0,tau);g.stroke()
+       }
+     }else{
+       g.rotate(-.21);g.strokeStyle='#ff5249';
+       const a=r*(1.35-.36*p);
+       g.lineWidth=t*.21;g.strokeRect(-a,-.47*a,a*2,a*.94);
+       g.fillStyle='#4b1429cd';g.fillRect(-a,-.47*a,a*2,a*.94);
+       g.fillStyle='#fff1b5';g.font='900 '+(a*.39)+'px monospace';g.textAlign='center';g.fillText('RECALL',0,.14*a)
+     }
+     g.restore()
+   }
    if(z===1){
      const R=r*(1-p*.75);
      g.fillStyle='#140629de';g.beginPath();g.arc(0,0,R*.75,0,tau);g.fill();g.stroke();
@@ -2687,7 +2798,7 @@ function drawSkill(g,e,xy,t,still=false){
    }else if(z===3){
      const R=r*(1.4-p);g.strokeStyle=c;
      for(let j=0;j<4;j++){g.rotate(Math.PI/2);g.beginPath();g.moveTo(-R,-R*.46);g.lineTo(-R,-R);g.lineTo(-R*.46,-R);g.stroke()}
-     relic(g,3,4,0,0,t*1.24)
+     if(grade===2)relic(g,3,4,0,0,t*1.24)
    }
  }
  g.restore()
@@ -3387,18 +3498,24 @@ function drawFlash(){
 }
 
 // One renderer for the firing range and live combat. Only the caller chooses targets.
-function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=false){
+function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=false,lv=S.lv[id]||1){
  if(!targets.length)return;
  const w=WBY[id],h=HULLS[z],col=weaponColor(w,z),hi=h.light;
  const [sx,sy]=source,[x,y]=targets[0],tau=Math.PI*2,t=unit;
- const stroke=Math.max(1,t*.115),fade=Math.min(1,(1-p)*2.4);
+ const amp=outputFX(lv),stroke=Math.max(1,t*.115)*amp,fade=Math.min(1,(1-p)*2.4);
  g.save();g.lineJoin=g.lineCap='round';
  function line(points,c=col,b=stroke,opacity=1){
    g.beginPath();for(let i=0;i<points.length;i++)g[i?'lineTo':'moveTo'](...points[i]);
    g.strokeStyle=c;g.globalAlpha=opacity*fade;g.lineWidth=b;g.stroke();
  }
  function beam(points,c=col,b=stroke){
-   if(!reduced)line(points,c,b*3.6,.24);
+   if(!reduced){
+     line(points,c,b*3.6,.24);
+     if(lv>=20){
+       g.save();g.translate(0,-b*2.3);line(points,hi,b*.57,.68);
+       g.translate(0,4.6*b);line(points,h.ink,b*.53,.6);g.restore()
+     }
+   }
    line(points,c,b*1.75);line(points,'#fbffff',Math.max(.65,b*.55),.91)
  }
  function ring(X,Y,r,c=col,start=0,end=tau,width=stroke,alpha=1){
@@ -3507,6 +3624,10 @@ function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=fals
 
  }else if(id==='saw'){
    orbit(g,z,t,sx,sy,x,y,angle,bite,reduced);
+   if(lv>=10&&!reduced){
+     ring(x,y,1.33*t,col,angle,angle+4.85,stroke*.83,.86);
+     if(lv>=20)ring(x,y,1.49*t,hi,-angle,3.8-angle,stroke*.54,.8)
+   }
  }else if(id==='mortar'){
    const q=Math.min(1,p/.48),f=(p-.48)/.52;
    if(z===0){
@@ -3539,6 +3660,61 @@ function traceWeapon(g,z,id,unit,source,targets,p,angle=0,bite=true,reduced=fals
      else line([[x-t*.69,Y],[x-.23*t,Y+t*.5],[x+t*.78,Y-.53*t]],hi,stroke*2.35)
    }
    if(q===1)for(const [X,Y] of targets.slice(1))dot(X,Y,t*(.37-.25*f),f<.26?'#ffefd6':col)
+ }
+ // Second-stage trails converge on the same targets. These are not extra hits.
+ if(lv>=20&&!reduced){
+   const energy=1+(S.grade-1)*.28,style=lv>=40?'#ffe693':hi;
+   if(id==='drill'||id==='scatter'){
+     const width=g.canvas.width/g.getTransform().a,height=g.canvas.height/g.getTransform().d;
+     const q=Math.min(1,p/.66);
+     for(const [X,Y] of targets){
+       const start=[[sx,sy],[X,Math.max(t,Y-3*t)],[X,Math.min(height,Y+4*t)],[width,Y]][z];
+       for(let m of [-1,1]){
+         const path=[];
+         for(let k=0;k<=12;k++){
+           const u=q*k/12;
+           const A=start[0]+(X-start[0])*u,B=start[1]+(Y-start[1])*u;
+           const offset=t*m*energy*(.17+.62*Math.sin(Math.PI*u))*(id==='scatter'?.55:1);
+           if(z===0)path.push([A,B+offset*(1-u*.6)]);
+           if(z===1)path.push([A+offset*Math.sin(u*5.3+p*2.3),B]);
+           if(z===2)path.push([A+offset*(.83+.35*Math.sin(11*u-p*7)),B]);
+           if(z===3)path.push([A,B+offset*(u>.83?.2:.84)])
+         }
+         line(path,m>0?style:h.ink,stroke*.7,.87);
+         dot(...path.at(-1),stroke*.69,style)
+       }
+     }
+   }else if(id==='chain'){
+     for(let j=0;j<targets.length;j++){
+       const start=targets[j],end=targets[(j+1)%targets.length];
+       const pts=Array.from({length:10},(_,i)=>arc(...start,...end,t*energy*.61,i/9));
+       line(pts,style,stroke*.67,.84);
+       dot(...pts[Math.min(9,Math.floor(10*p))],stroke*.69,'#fff')
+     }
+   }else if(id==='saw'){
+     for(let m of [-1,1]){
+       const path=[];
+       for(let k=0;k<13;k++){
+         const [u,v]=orbitPoint(z,angle-k*.147);
+         path.push([sx+t*u,sy+t*(v+m*energy*.29)])
+       }
+       line(path,m>0?style:h.ink,stroke*.91,.78)
+     }
+   }else{
+     for(let j=0;j<4;j++){
+       const a=j*tau/4+(.23+p)*1.7;
+       ring(x,y,t*(1.6+p*.73),style,a,a+1.07,stroke*.83);
+       dot(x+Math.cos(a)*t*1.72,y+Math.sin(a)*t*1.72,.14*t,h.ink)
+     }
+   }
+ }
+
+ if(lv>=10&&!reduced){
+   const phase=id==='saw'?(angle%1):p;
+   const hitPhase=id==='drill'||id==='scatter'?Math.max(0,(phase-.37)/.63):phase;
+   if(id!=='saw'||bite)overdrive(g,z,id,x,y,t,hitPhase,lv);
+   if(lv>=20&&id==='scatter')for(const pt of targets.slice(1))overdrive(g,z,id,...pt,t*.67,p,lv);
+   if(lv>=20&&id==='mortar'&&p>.47)ring(x,y,(p-.47)*t*4.6,hi,0,tau,stroke,.65)
  }
  g.restore()
 }
@@ -3612,7 +3788,7 @@ function drawZoneBoard(g, zb, z, s, x, y, a){
 // Pink mothership. Object axes: x forward, y starboard, z up. Orthographic camera.
 function paintHull(g,x,y,size,yaw,bank=0,grade=1,glass='#21dfca',time=0,metal=false){
  const co=Math.cos(yaw),si=Math.sin(yaw),cr=Math.cos(bank),sr=Math.sin(bank);
- const scale=size, mesh=[];
+ const scale=grade===3?size*.943:size, mesh=[];
  function project([u,v,h]){
    let ry=v*cr-h*sr,z=h*cr+v*sr;
    return [u*co-ry*si,(u*si+ry*co)*.975-z*.222,z*.975+(u*si+ry*co)*.222];
@@ -3643,7 +3819,16 @@ function paintHull(g,x,y,size,yaw,bank=0,grade=1,glass='#21dfca',time=0,metal=fa
     face('e83fbb',a,b,d);face(pink,a,c,d);face(dark,b,c,d);
     loft([[-.65,.08,.08,.17],[-.36,.085,.08,.21],[-.13,.02,.08,.11]],'ff85e6',dark,m*.57)
    }
-   if(grade===3)loft([[-.47,.12,.08,.19],[.23,.13,.11,.29],[.52,.035,.13,.22]],'f657c1','9d2b8d',m*.51);
+   if(grade===3){
+     // Two armored gun nacelles, independent thrusters and swept outer blades.
+     face('ffca73',[.14,.27*m,.24],[-.22,.92*m,.02],[-.54,.51*m,.13]);
+     face('fd4db7',[.18,.32*m,.24],[-.14,.91*m,.06],[-.34,.57*m,.33]);
+     face('d23597',[-.34,.57*m,.33],[-.14,.91*m,.06],[-.59,.71*m,.12]);
+     loft([[-.54,.12,.18,.26],[-.33,.17,.16,.37],[.18,.14,.17,.39],[.42,.097,.17,.25]],'fff2cc','a34e8b',m*.51);
+     loft([[.27,.094,.19,.28],[.51,.084,.21,.32],[.76,.014,.22,.25]],'ffb447','ac5036',m*.51);
+     loft([[-.37,.087,.3,.36],[.05,.073,.36,.43],[.21,.045,.32,.35]],'f02d9b','7a1f64',m*.51);
+     loft([[-.91,.012,.12,.14],[-.52,.089,.15,.24]],'63fffc','2e92ee',m*.51)
+   }
  }
  loft([[-.58,.235,.01,.09],[-.44,.26,.03,.16]],'ae5bab','491750');
  loft([[-.54,.44,.02,.19],[-.22,.53,.03,.35],[.23,.34,.04,.34],[.38,.21,.05,.18]],pink,metal?'ac76ab':dark);
@@ -3667,6 +3852,166 @@ function paintHull(g,x,y,size,yaw,bank=0,grade=1,glass='#21dfca',time=0,metal=fa
  g.lineWidth=Math.min(.055,.52/size);
  for(const f of mesh){path(f.pts);g.strokeStyle=g.fillStyle=f.col;g.stroke();g.fill()}
  g.restore()
+}
+
+// Frontal companion frames. World axes are right, down and toward the camera.
+function companion(g,z,X,Y,r,turn,tilt,grade,time){
+ const tau=2*Math.PI,cos=Math.cos,sin=Math.sin,A=cos(turn),B=sin(turn),C=cos(tilt),D=sin(tilt);
+ const faces=[],ink='11192f',gold='ffbf55',ice='b6ffff',small=r<32;
+ function project([x,y,h]){
+   const d=h*A-x*B;
+   return [x*A+h*B,y*C-d*D,y*D+d*C]
+ }
+ function face(col,...vertices){
+   const pts=vertices.map(project),[a,b,c]=pts;
+   const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+   const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+   if(Math.abs(nz)<.00002)return;
+   const sun=(-.44*nx-.68*ny+.59*nz)*Math.sign(nz)/Math.hypot(nx,ny,nz);
+   const b0=.72+.47*sun;
+   const rgb=col.match(/../g).map(v=>Math.min(255,Math.floor(parseInt(v,16)*b0+Math.max(0,sun-.87)*244)));
+   faces.push([pts.reduce((s,p)=>s+p[2],0)/pts.length,pts,'rgb('+rgb.join(',')+')'])
+ }
+ function plate(col,arr,h,d=.09,side='263451'){
+   const top=arr.map(([x,y])=>[x,y,h]);
+   face(col,...top);
+   for(let i=0;i<arr.length;i++){
+     const j=(i+1)%arr.length;
+     face(side,top[i],top[j],[...arr[j],h-d],[...arr[i],h-d])
+   }
+ }
+ function panel(x,y,w,h,k,col,d=.11,side){
+   const a=w/2,b=h/2,s=Math.min(a,b)*.34;
+   plate(col,[[x-a+s,y-b],[x+a-s,y-b],[x+a,y-b+s],[x+a,y+b-s],[x+a-s,y+b],[x-a+s,y+b],[x-a,y+b-s],[x-a,y-b+s]],k,d,side)
+ }
+ function disk(x,y,w,h,k,col,d=.045,side=ink,n=small?8:12){
+   plate(col,Array.from({length:n},(_,i)=>[x+w*cos(tau*i/n),y+h*sin(tau*i/n)]),k,d,side)
+ }
+ function dome(x,y,w,h,k,t,col,n=small?8:12){
+   const ring=(a,b)=>Array.from({length:n},(_,i)=>[x+w*a*cos(tau*i/n),y+h*a*sin(tau*i/n),k+b*t]);
+   const a=ring(1,0),b=ring(.76,.7),c=ring(.42,1);
+   for(let i=0;i<n;i++){
+     const j=(i+1)%n;
+     face(col,a[i],a[j],b[j],b[i]);face(col,b[i],b[j],c[j],c[i])
+   }
+   face(col,...c)
+ }
+ function arm(a,b,w,k,col){
+   const [x,y]=a,[u,v]=b,L=Math.hypot(u-x,v-y)||1,dx=w*(v-y)/L,dy=w*(x-u)/L;
+   plate(col,[[x+dx,y+dy],[u+dx,v+dy],[u-dx,v-dy],[x-dx,y-dy]],k,w*1.6)
+ }
+ if(z===1){
+   // Iris. Armored eyelid, suspended optical pods and two jointed pennants.
+   for(const m of [-1,1]){
+     const swing=.045*sin(time*2.1+m);
+     const u=[.21*m,.23],v=[m*.41,.56],w=[m*(.63+swing),.7+swing];
+     arm(u,v,.082,-.06,'7961cd');arm(v,w,.063,-.07,'b49bea');
+     plate('dbff73',[w,[m*.84,.51+swing],[m*.76,.78+swing]],-.04);
+     plate('9d83ee',[[m*.27,-.24],[m*.67,-.72],[m*.59,-.14],[m*.36,.22]],-.05);
+     plate('dbff70',[[m*.36,-.24],[m*.63,-.63],[m*.44,-.21]],-.01);
+     if(grade===3){
+       // Split halo, brass crown and long outer vanes.
+       plate('f5bf64',[[m*.26,-.33],[m*.35,-.91],[m*.52,-.57],[m*.42,-.16]],.08);
+       plate('7f4fc1',[[m*.33,-.02],[m*.81,.03],[m*.91,.41],[m*.39,.28]],.01);
+       plate('c5a2ff',[[m*.48,.04],[m*.89,.19],[m*.79,.63],[m*.64,.34]],.06);
+       plate('e9fe76',[[m*.37,.21],[m*.60,.34],[m*.24,.86]],.10);
+       const x=.73*m,y=-.28+swing;
+       dome(x,y,.19,.18,.02,.13,'9a80ee');disk(x,y,.1,.09,.17,'d6ff77');disk(x,y,.043,.063,.19,ink)
+     }
+   }
+   if(grade===3)for(let j=0;j<16;j++){
+     const a=tau*j/16+time*.24,b=a+.32;
+     plate(j%2?'fbce79':'f7ffae',[[.82*cos(a),.82*sin(a)],[.89*cos(a),.89*sin(a)],[.89*cos(b),.89*sin(b)],[.82*cos(b),.82*sin(b)]],-.24,.044)
+   }
+   dome(0,.01,.52,.47,0,.28,'8962d1');
+   disk(0,.01,.435,.343,.289,'413363',.12);
+   disk(0,.01,.391,.288,.315,'e1ff8a',.035);
+   disk(.04*sin(time),.01,.207,.257,.34,'6ec540');
+   disk(.04*sin(time),.01,.116,.22,.365,ink);disk(-.058,-.093,.061,.061,.38,'fffef5');
+   if(grade>1){dome(0,-.55,.235,.19,.03,.16,'ab89ff');disk(0,-.55,.14,.09,.21,'bdff65');disk(0,-.55,.054,.08,.225,ink)}
+ }else if(z===2){
+   // Nereid. Faceted pressure hull and articulated salvage pincers.
+   const sea='2db39b',hull='136177';
+   for(const m of [-1,1]){
+     for(const side of grade===3?[-1,1]:grade===2?[-1]:[]){
+       const elbow=[.693*m,.24*side],claw=[m*(.7+.045*sin(time*2+m)),side*.60];
+       if(grade===3){
+         plate('209d98',[[m*.27,side*.21],[m*.43,side*.65],[m*.87,side*.45],[m*.79,side*.14]],-.035);
+         arm(elbow,claw,.143,.081,'237c8c');
+         arm([.48*m,.18*side],[.82*m,.31*side],.096,.135,'61e2ce');
+         plate('ffc05a',[[m*.68,side*.5],[m*.9,side*.52],[m*.84,side*.82],[m*.58,side*.91]],.125);
+         disk(.71*m,.31*side,.09,.09,.15,ice)
+       }
+       arm([m*.29,.08*side],elbow,.094,0,hull);arm(elbow,claw,.056,.04,'64d7bb');
+       disk(...elbow,.112,.112,.1,gold);disk(...elbow,.055,.055,.12,ink);
+       for(let j of [-1,1])arm([claw[0]+j*.082,claw[1]],[claw[0]+j*.123,claw[1]+side*.18],.043,.11,gold)
+     }
+     plate('31aeaf',[[m*.32,.07],[m*.56,.17],[m*.47,.54],[m*.19,.39]],.065);
+     arm([.18*m,-.35],[.32*m,-.65],.031,.02,hull);disk(.32*m,-.65,.052,.052,.06,ice)
+   }
+   dome(0,.015,.51,.53,0,.35,sea);
+   if(grade===3){
+     plate('f7b85f',[[0,-.87],[.17,-.50],[0,-.27],[-.17,-.5]],.22);
+     panel(0,.5,.39,.21,.18,hull);panel(0,.56,.26,.067,.23,ice)
+   }
+   panel(0,-.05,.73,.35,.42,ink,.046);
+   panel(0,-.06,.46,.195,.462,'14adca',.03);
+   panel(0,-.065,.254,.117,.489,ice,.02);
+   for(let j=-1;j<=1;j++)panel(j*.11,.265,.061,.12,.334,'12425d');
+   panel(0,.506,.25,.073,.12,gold)
+ }else{
+   // Red Tape. Customs android, peaked cap, cargo case and stamp press.
+   const coat='63738e',red='e5534c',silver='b4c4d8';
+   for(const m of [-1,1]){
+     if(grade===3){
+       plate('ad2643',[[m*.08,-.34],[m*.55,-.43],[m*.78,.84],[m*.12,.49]],-.17);
+       plate(red,[[m*.31,-.34],[m*.77,-.66],[m*.9,-.04],[m*.33,.09]],.05);
+       panel(.56*m,-.135,.48,.29,.145,'454362');panel(m*.57,-.22,.44,.07,.182,gold);
+       for(let j=0;j<3;j++)panel(m*(.47+j*.08),-.092,.046,.11,.183,'ff7362')
+     }
+     panel(m*.155,.53,.20,.36,0,coat);panel(m*.155,.72,.23,.115,.062,ink);
+     arm([.235*m,-.08],[.47*m,.1],.105,.026,coat);disk(.42*m,.07,.105,.105,.09,silver)
+   }
+   panel(0,.135,.48,.54,.112,coat);panel(0,.14,.136,.335,.14,'efdbb9');
+   plate(red,[[-.052,-.04],[.052,-.04],[.067,.163],[0,.26],[-.067,.163]],.185);
+   panel(0,-.321,.56,.41,.13,silver);panel(0,-.32,.46,.164,.174,ink);
+   panel(0,-.327,.288,.055,.196,gold);
+   panel(0,-.647,.59,.24,.125,coat,.24);
+   panel(0,-.56,.64,.08,.166,red);panel(0,-.482,.76,.091,.224,ink);disk(0,-.619,.076,.076,.214,gold);
+   const w=grade>1?.415:.225,x=grade>1?-.604:-.518;
+   panel(x,.354,w,grade>1?.58:.445,.126,'47516c');
+   panel(x,.308,w,.094,.152,gold);
+   if(grade>1)panel(x,.339,.102,.122,.173,'fff1bb');
+   if(grade===3){
+     panel(.56,.41,.58,.37,.144,'723047');panel(.56,.53,.59,.101,.21,gold);
+     panel(x,.36,.47,.51,.17,red);panel(x,.36,.36,.42,.197,ink);panel(x,.35,.24,.07,.23,gold)
+   }
+   const R=grade===3?1.44:.9;
+   panel(.55,.16,.15*R,.32,.145,silver);
+   panel(.55,.33,.37*R,.142*R,.165,red);panel(.55,.409,.34*R,.046,.18,gold)
+ }
+ g.save();g.translate(X,Y);g.scale(r,r);g.lineJoin='round';
+ faces.sort((a,b)=>a[0]-b[0]);
+ g.strokeStyle='#081128';g.lineWidth=Math.min(.15,.04+1.25/r);
+ function path(pts){g.beginPath();for(const p of pts)g.lineTo(p[0],p[1]);g.closePath()}
+ for(const [,pts] of faces){path(pts);g.stroke()}
+ g.lineWidth=.52/r;
+ for(const [,pts,col] of faces){path(pts);g.fillStyle=g.strokeStyle=col;g.stroke();g.fill()}
+ g.restore()
+}
+// Quantize steering only on the small combat sprite and keep a bounded cache.
+const companionCache=new Map();
+function combatCompanion(z,r){
+ const tilt=motionLevel()?Math.round((.26*Math.cos(ship.a)+roll*.67)*14):3;
+ const key=z+'-'+S.grade+'-'+tilt;
+ let c=companionCache.get(key);
+ if(!c){
+   c=document.createElement('canvas');c.width=c.height=96;
+   companion(c.getContext('2d'),z,48,48,46,tilt/14,.15,S.grade,tilt*.19);
+   if(companionCache.size>=48)companionCache.clear();
+   companionCache.set(key,c)
+ }
+ ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(c,ship.x-r,ship.y-r,r*2,r*2);ctx.restore()
 }
 
 let roll=0,prevYaw=0,shopCanvas=null,shopStamp=0;
@@ -3706,15 +4051,16 @@ function draw(){
   {
     const s=Math.max(5,cell);
     const z=hullId();
-    if(z||S.flatShip){
-      const r=Math.max(12,s*1.52);
+    if(z&&!S.flatShip)combatCompanion(z,Math.max([0,14,16,18][S.grade],s*1.38));
+    else if(S.flatShip){
+      const r=Math.max([0,12,15,18][S.grade],s*1.52);
       ctx.save();ctx.translate(ship.x,ship.y);
       if(!z)ctx.rotate(ship.a+Math.PI/2);
       ctx.translate(-r,-r);
-      drawShipSprite(ctx,r*2,z);
+      drawShipSprite(ctx,r*2,z);pixelExtras(ctx,r*2,z,S.grade);
       ctx.restore();
     }
-    else paintHull(ctx,ship.x,ship.y,Math.max(11,s),ship.a,roll,S.grade,canopyColor(),motionLevel()?jNow:0,!!partTier('frame'));
+    else paintHull(ctx,ship.x,ship.y,Math.max([0,12,14,17][S.grade],s*(S.grade===3?1.26:1)),ship.a,roll,S.grade,canopyColor(),motionLevel()?jNow:0,!!partTier('frame'));
   }
 
   if(!hullId()&&motionLevel())for(const shot of shots){
@@ -3760,6 +4106,7 @@ const $=id=>document.getElementById(id);
 const reduceEffects=matchMedia('(prefers-reduced-motion: reduce)');
 function motionLevel(){return S.motion ?? (reduceEffects.matches?0:2)}
 const feedbackNotes={
+  boost:[440,659,880],drive:[392,587,784,988,1175],
   skill0:[392,587,784,1175],skill1:[740,622,493,370],skill2:[220,330,440,330],skill3:[294,294,440,588],
   upgrade:[440,659],unlock:[392,523,784],gold:[880,1175],chain:[392,494,587],
   core:[196,392,784],win:[392,494,587,784],fail:[247],back:[523,784],prestige:[330,494,659]
@@ -3828,10 +4175,11 @@ function drawDigits(amt,value,big,ms){
 }
 function reward(type,title,num,unit,detail=''){
   const big=type==='win'||type==='fail';
-  const rank=big?5:['unlock','prestige','back'].includes(type)?4:type==='upgrade'?3:type==='gold'?1:2;
+  const rank=big?5:['unlock','prestige','back','boost','drive'].includes(type)?4:type==='upgrade'?3:type==='gold'?1:2;
   const now=performance.now();
   if(!big && now<feedbackEnd && rank<feedbackRank)return;
   if(!big && (cleared || failed))return;
+  if(type==='boost'||type==='drive')$('toast').classList.remove('on');
   const mode=motionLevel(),ms=mode===0 || type==='fail'?0:mode===1?210:big?780:260;
   feedbackRank=rank;feedbackEnd=now+(big?1900:type==='gold'?660:1100);
   clearTimeout(feedbackTimer);
@@ -3932,7 +4280,7 @@ function drawSlots(){
 
 function drawList(){
   const el=$('wlist');
-  const key=JSON.stringify([P.idx,S.lv,S.slots,S.perk.dmg,hullId()]);
+  const key=JSON.stringify([P.idx,S.lv,S.slots,S.perk.dmg,hullId(),S.grade]);
   if(el._key===key){
     if(S.cr===el._cr)return;
     el._cr=S.cr;
@@ -3972,7 +4320,7 @@ function drawList(){
      + '<div class="wn">'+w.name+' <span class="kind">'+w.kind+'</span> <span style="color:var(--dim);font-weight:400">Lv.'+lv+'</span>'
      + (a>1?'<span class="tag">×'+a.toFixed(1)+'</span>':'')
      + (eq?'<span class="tag" style="color:var(--gold);border-color:#4a3a1c">장착</span>':'')
-      + '</div><div class="wd">'+(eq?'파괴력 ':'장착 시 ')+fmt(d)+' → '+fmt(w.dps*Math.pow(lv+1,BAL.dmgPow)*perkDmg()*a)+'/s</div></div>'
+      + '</div><div class="wd">'+(eq?'파괴력 ':'장착 시 ')+fmt(d)+' → '+fmt(levelPower(w.id,lv+1)*a)+'/s</div><div class="levelLine">'+levelLine(lv)+'</div></div>'
      + '<button class="wb '+(can?'':'no')+'" data-b="'+w.id+'">강화 +1<br>'+fmt(c)+' CR</button></div>';
   }
   // Avoid replacing a button between touchstart and click while CR accumulates.
@@ -4001,7 +4349,9 @@ $('wlist').addEventListener('click', e=>{
     if(S.cr<c){ toast('크레딧이 '+fmt(c-S.cr)+' 모자라다'); return; }
     const old=wDmg(id)*affOf(id);
     S.cr-=c; S.lv[id]=(S.lv[id]||0)+1; save(); drawUI();
-    reward('upgrade',WBY[id].name+' 강화',S.lv[id],'레벨',fmt(old)+' → '+fmt(wDmg(id)*affOf(id))+'/s');
+    const lv=S.lv[id];
+    if(lv%10===0)reward(lv%20?'boost':'drive',WBY[id].name+' 강화',lv,'레벨','추가 위력 +'+levelBonus(lv)+'%');
+    else reward('upgrade',WBY[id].name+' 강화',lv,'레벨',fmt(old)+' → '+fmt(wDmg(id)*affOf(id))+'/s');
   }
 });
 
@@ -4067,9 +4417,13 @@ $('ovb').addEventListener('click', e=>{
     if(+choice.dataset.hull===hullId())return;
     S.hullId=+choice.dataset.hull;applyHullTheme();shots=[];support=skillEvent=null;sawBite=0;cardHide();save();drawUI();shopRender();return
   }
+  const sample=e.target.closest('[data-lv]');
+  if(sample){
+    selectGun(inspecting,+sample.dataset.lv);weaponTone(WEAPONS[inspecting].id,true);return
+  }
   const gun=e.target.closest('[data-gun]');
   if(gun||e.target.closest('#replay')){
-    selectGun(gun?+gun.dataset.gun:inspecting);weaponTone(WEAPONS[inspecting].id,true);return
+    if(gun)selectGun(+gun.dataset.gun);else selectGun(inspecting,demoLv);weaponTone(WEAPONS[inspecting].id,true);return
   }
   if(e.target.closest('#demo')){
     const ms=[0,210,780][motionLevel()];
@@ -4090,9 +4444,10 @@ $('ovb').addEventListener('click', e=>{
     if(!S.motion){finishReels();$('demoDigits').textContent='840';}
     save();return;
   }
-  if(e.target.closest('#hullMode')){
-    S.flatShip=!S.flatShip;
-    $('hullMode').textContent=S.flatShip?'노바 윙 · 픽셀':'노바 윙 · 입체';
+  const mode=e.target.closest('[data-hull-mode]');
+  if(mode){
+    S.flatShip=mode.dataset.hullMode==='pixel';
+    refreshModels();drawCardShip();draw();
     save();return;
   }
   if(e.target.closest('#check')){ checkUpdate(true);return; }
@@ -4219,16 +4574,23 @@ function doPrestige(){
 }
 
 /* 도움말 */
+function refreshModels(){
+  for(const b of document.querySelectorAll('[data-hull-mode]'))b.setAttribute('aria-pressed',!!S.flatShip===(b.dataset.hullMode==='pixel'));
+  for(const c of document.querySelectorAll('[data-model]'))drawHull(c.getContext('2d'),c.width,Number(c.dataset.model),S.grade)
+}
 $('bHelp').onclick=()=>{
   openOv('설정 · 도움말', `
 <div class="card"><h4>CORE BREAKER　v${VERSION}</h4>
-<div class="pref"><button id="sound">효과음 ${JUICE.sound.on?'켜짐':'꺼짐'}</button><button id="hullMode">노바 윙 · ${S.flatShip?'픽셀':'입체'}</button></div>
+<div class="pref"><button id="sound">효과음 ${JUICE.sound.on?'켜짐':'꺼짐'}</button></div>
+<p>함선 표현 <small>모든 함선에 적용</small></p>
+<div class="pref"><button id="hullMode" data-hull-mode="3d">입체</button><button data-hull-mode="pixel">픽셀</button></div>
+<div id="modelStrip">${HULLS.map((h,z)=>`<div><canvas width="144" height="144" data-model="${z}"></canvas>${h.name}</div>`).join('')}</div>
 <p>성과 연출</p><div class="pref">${['움직임 줄이기','짧게','풍성하게'].map((name,i)=>'<button data-motion="'+i+'" aria-pressed="'+(motionLevel()===i)+'">'+name+'</button>').join('')}</div>
 <button id="demo"><span>▶ 완수 연출 미리보기</span><span><span id="demoDigits">840</span> CR</span></button>
 <p>예시 금액입니다. 실제 보상은 지급되지 않습니다.</p>
 <button class="big" id="check">업데이트 확인</button>
 <p id="checkInfo">새 버전이 나오면 플레이 중에 알려드립니다.</p></div>
-<div class="card"><h4>함선 · 무기 · 강화</h4><p>정비에서 탑승할 함선을 고른다. 구역을 넘어가도 선택은 유지된다. 네 함선은 강화 단계와 무기 레벨을 공유한다. 2단계부터 함선 전용 스킬이 열리고 3단계에서 강해진다. 구역 특성은 현재 행성을 따른다.</p><p>자동 사격 중 무기 목록의 아이콘을 누르면 도감에서 발사 장면을 볼 수 있다.</p></div>
+<div class="card"><h4>함선 · 무기 · 강화</h4><p>정비에서 탑승할 함선을 고른다. 구역을 넘어가도 선택은 유지된다. 네 함선은 강화 단계와 무기 레벨을 공유한다. 2단계부터 함선 전용 스킬이 열리고 3단계에서 강해진다. 구역 특성은 현재 행성을 따른다. 무기 레벨 10마다 추가 위력이 쌓인다. 1·2·3단계에서 각각 4·6·8%씩 오르며, 20의 배수에서는 증가량이 두 배가 된다.</p><p>자동 사격 중 무기 목록의 아이콘을 누르면 도감에서 발사 장면을 볼 수 있다.</p></div>
 <div class="card"><h4>${hull().name}의 무장</h4>${WEAPONS.map(w=>`<p><b>${w.name} · ${w.kind}</b> ${w.rule}</p>`).join('')}</div>
 <div class="card"><h4>블록</h4><p>
 <span style="color:var(--rock)">■</span> 일반<br>
@@ -4238,6 +4600,7 @@ $('bHelp').onclick=()=>{
 <span style="color:var(--core)">■</span> 코어 — 목표인 행성이 있다</p></div>
 <div class="card"><h4>막히면 환생</h4><p>크레딧과 무기를 전부 버리고 ⊕를 받는다. ⊕로 사는 강화는 영원히 남는다. 다음 판은 훨씬 빠르다.</p></div>
 <div class="card"><h4>자리를 비워도</h4><p>최대 `+offlineH().toFixed(1)+`시간까지 캐 둔다. 단 <b>활동 중의 `+Math.round(BAL.offlineRate*100)+`%</b>만 인정된다 — 꺼두는 게 이득인 게임은 게임이 아니다.</p></div>`);
+  refreshModels();
 };
 
 /* 다시 / 다음 */
@@ -4494,13 +4857,28 @@ let inspecting=0,rangeCanvas=null,rangeStart=0,rangeFrame=0;
 function gradeName(level,z=hullId()){
   return HULLS[z].ranks[level-1]+' · '+level+'단계'
 }
+function pixelExtras(g,size,z,grade){
+ if(grade!==3)return;
+ const p=size/20;
+ function put(x,y,w,h,color){g.fillStyle=color;g.fillRect(Math.round(x*p),Math.round(y*p),Math.ceil(p*w),Math.ceil(p*h))}
+ for(const m of [-1,1]){
+   if(z===0){put(9+6*m,2,2,8,'#ffb344');put(9+6*m,3,1,5,'#fff5b5');put(9+6*m,14,2,4,'#77ffed')}
+   if(z===1){for(let j=0;j<6;j++)put(9+Math.round(m*9*Math.cos(.3*j)),9+Math.round(9*Math.sin(.3*j)),1.4,1.4,'#ffd663')}
+   if(z===2)for(let v of [-1,1]){put(8+7*m,8+6*v,3,4,'#ffb141');put(8+7*m,9+6*v,2,2,'#247f7e')}
+   if(z===3){put(8+6*m,5,4,4,'#e5413e');put(8+6*m,6,4,1,'#ffc451');put(8+6*m,12,4,2,'#ff6651')}
+ }
+}
 function drawHull(g,size,z,grade,time=0){
   g.clearRect(0,0,size,size);
-  if(z){drawZoneSprite(g,size,ZONE_ART[z][grade-1],z);return}
+  if(z){
+    if(S.flatShip){drawZoneSprite(g,size,ZONE_ART[z][grade-1],z);pixelExtras(g,size,z,grade)}
+    else companion(g,z,size/2,size/2,size*.488,.23+.36*Math.sin(time*1.28),.15+.1*Math.cos(time),grade,time);
+    return
+  }
   if(!S.flatShip){
     const m=size/2;
     paintHull(g,m,m,m,-.78+.65*Math.sin(time*.91),motionLevel()?.29*Math.cos(time*.91):0,grade,canopyColor(),time,!!partTier('frame'));
-  }else drawShipSprite(g,size,0,grade)
+  }else{drawShipSprite(g,size,0,grade);pixelExtras(g,size,z,grade)}
 }
 function gunTabs(){
   return WEAPONS.map((w,i)=>`<button data-gun="${i}" aria-pressed="${i===inspecting}" style="--gun:${weaponColor(w)}">${weaponIcon(w)}<strong>${weaponName(w)}</strong><span>${w.kind}</span></button>`).join('')
@@ -4508,16 +4886,21 @@ function gunTabs(){
 function armory(){
   return `<section class="card arsenal"><h4>무기 도감 <small>발사 연출 · 느린 재생</small></h4>
     <div id="gunTabs">${gunTabs()}</div>
-    <canvas id="range" width="640" height="258" aria-label="무기별 사격 연출"></canvas>
+    <small>레벨별 연출 미리보기 · 위력 보너스</small><div id="lvTabs" aria-label="무기 레벨별 연출 미리보기"></div>
+    <canvas id="range"  width="640" height="258" aria-label="무기별 사격 연출"></canvas>
     <div id="gunSpec"></div>
     <button id="replay">사격 다시 보기</button></section>`
 }
-function selectGun(i){
+let demoLv=1;
+function selectGun(i,lv=S.lv[WEAPONS[i].id]||1){
+  demoLv=lv;
   inspecting=i;
   const w=WEAPONS[i],h=hull(),use=S.slots.includes(w.id)?'장착 중':S.own.includes(w.id)?'보유 중':'미보유';
   for(const el of document.querySelectorAll('[data-gun]'))el.setAttribute('aria-pressed',Number(el.dataset.gun)===i);
+  const current=S.lv[w.id]||1,next=nextLevel(current);
+  $('lvTabs').innerHTML=[current,next,next+10].map((v,k)=>`<button data-lv="${v}" aria-pressed="${v===lv}">${k===0&&S.lv[w.id]?'현재 ':''}Lv.${v}<span>+${levelBonus(v)}%</span></button>`).join('');
   $('gunSpec').innerHTML=`<h4 style="color:${weaponColor(w)}">${weaponName(w)} · ${w.kind}</h4>
-  <small>${h.en[i]}</small><p>${h.lore[i]}</p><p>${w.rule}</p><p>${beatText(w)} · ${use}</p>`;
+  <small>${h.en[i]}</small><p>${h.lore[i]}</p><p>${w.rule}</p><p>${beatText(w)} · ${use}</p><p>${S.grade}단계 함선 · Lv.${lv} 예상 파괴력 ${fmt(levelPower(w.id,lv)*affOf(w.id))}/s</p>`;
   rangeStart=performance.now();rangeFrame=0;
   renderRange(motionLevel()?0:.56)
 }
@@ -4552,7 +4935,7 @@ function renderRange(t){
     c.strokeStyle='#335e7b';c.lineWidth=1;c.beginPath();
     for(let j=0;j<=100;j++){const [u,v]=orbitPoint(z,j*Math.PI*.02/(z===2?1.25:z===3?.76:1));c.lineTo(73+11*u,65+11*v)}c.stroke();
     c.save();c.translate(54,46);drawHull(c,38,z,S.grade,0);c.restore();
-    traceWeapon(c,z,id,11,[73,65],[[x,y]],0,a,col>=-1,!motionLevel());
+    traceWeapon(c,z,id,11,[73,65],[[x,y]],0,a,col>=-1,!motionLevel(),demoLv);
     c.save();c.translate(251,56);blade(c,z,43,motionLevel()?a*SAW_SPIN:-.37);c.restore();
     c.fillStyle=cutters[z].edge;c.font='bold 12px system-ui';c.textAlign='center';c.fillText(w.name,251,117);return
   }
@@ -4570,13 +4953,13 @@ function renderRange(t){
     if(id==='laser'){
       const v=planSupport(z,cols,rows,live,34,1);
       v.age=motionLevel()?elapsed:v.beats[0]+.03;
-      if(v.age<v.beats.at(-1)+(z===1?.23:.44))supportArt(c,v,xy,16,320,129);
+      if(v.age<v.beats.at(-1)+(z===1?.23:.44))supportArt(c,v,xy,16,320,129,false,demoLv);
     }else{
       const p=motionLevel()?elapsed/visualLife(z,id):.6;
       if(p<1){
         let targets=id==='mortar'?[34,...areaTargets(34,z,cols,rows).filter(live)]:
           !z&&id==='chain'?[30,21,32]:!z&&id==='scatter'?[30,21,41]:localTargets(30+j*10,z,id,cols,rows,live);
-        traceWeapon(c,z,id,16,[84,65],targets.map(xy),p);
+        traceWeapon(c,z,id,16,[84,65],targets.map(xy),p,0,true,false,demoLv);
       }
     }
     elapsed-=times[j]
@@ -4594,8 +4977,9 @@ function hangar(){
 function shopHtml(){
   const g=S.grade||1,h=hull(),next=GRADES[g];
   let html=hangar()+`<section class="card"><h4>함선 강화 <small>공통 등급 · 전용 스킬 자동 발동</small></h4>
-   <div id="steps">${GRADES.map(d=>`<div class="${g===d.g?'current':''}"><canvas class="gship" width="112" height="112" data-g="${d.g}"></canvas><b>${gradeName(d.g)}</b><span>${h.parts[d.g-1]}</span><span>${skillDetails(d.g)}</span></div>`).join('')}</div>
+   <div id="steps">${GRADES.map(d=>`<div class="${g===d.g?'current':''}"><canvas class="gship" width="112" height="112" data-g="${d.g}"></canvas><b>${gradeName(d.g)}</b><span>${h.parts[d.g-1]}</span><span>${skillDetails(d.g)}</span><small>무기 보너스 +${[0,4,6,8][d.g]}%</small></div>`).join('')}</div>
    <p class="skillDesc"><b>${skillLabel(Math.max(2,g))}</b> · ${SKILLS[hullId()][2]}<br>무기 슬롯과 별개로 발동하며 총 피해를 대상에 나눕니다.</p>
+   <p class="levelHelp">무기 Lv.10마다 위력 보너스가 쌓입니다. 20의 배수에서는 증가량이 두 배가 됩니다. 함선 강화 시 기존 무기에도 새 비율이 적용됩니다.</p>
    <div class="trySkill">${[2,3].map(g=>`<button data-skill="${g}">${g}단계 스킬 보기</button>`).join('')}</div>
    <canvas hidden id="skillDemo" width="640" height="258" aria-label="함선 스킬 시연"></canvas>
    <p>보유 ⊕${fmt(S.pp)} · ${fmt(S.frag)} 조각</p>
@@ -4620,7 +5004,7 @@ function shopHtml(){
 }
 function drawShopShip(){
   const z=hullId(),c=$('shopShip');
-  shopCanvas=!z&&!S.flatShip?c:null;
+  shopCanvas=!S.flatShip?c:null;
   drawHull(c.getContext('2d'),c.width,z,S.grade);
   document.querySelectorAll('[data-hull] canvas').forEach((el,i)=>drawHull(el.getContext('2d'),el.width,i,S.grade));
   drawLineup();

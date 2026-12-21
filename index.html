@@ -2,8 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06070d">
+<meta name="cb-version" content="11">
 <title>CORE BREAKER</title>
 <style>
 /* ──────────────────────────────────────────────────────────────
@@ -250,15 +251,63 @@ body.rail #act{flex:0 0 auto}
 /* 토스트·출격 카드는 띠 **안쪽**에 걸치지 않게 — 격자를 덮지 않는다는 조항은 그대로다. */
 body.rail #toast{left:auto;right:calc(var(--rail) + 10px);transform:none;max-width:42%}
 body.rail #card{right:var(--rail);height:34%}
+/* v11 */
+:root{--dim:#a5b5d0;--ink:#edf3ff;--line:#293954}
+body,button{font-family:system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
+body{padding-top:env(safe-area-inset-top)}
+#top{background:linear-gradient(#111b30,#080d18);padding:7px 9px;gap:5px}
+#bPrs,#mini{display:none}
+#topR{display:flex;flex-direction:column;align-items:flex-end;max-width:49%;flex:1.2}
+#topR #goal{white-space:normal;word-break:keep-all}
+#crs,#frag,#goal,#prog,.wd,.wb,.ab{font-size:12px}
+#pname,.wn{font-size:14px}
+.wn{flex-wrap:wrap;gap:4px}
+.wd{line-height:1.4;margin-top:2px}
+.w{background:#10192b;border-color:#1e2d44;padding:6px}
+.wbar{background:#15344a}
+.wb.no{color:var(--dim);border-color:var(--line)}
+.wb:not(.no){background:var(--ok);border-color:var(--ok);color:#042220;font-weight:800}
+.w.bench{opacity:1}
+.w.bench .wb{background:#182338;color:var(--dim);border-color:var(--line)}
+.slot,.ab,.ico{background:#131e32;color:var(--ink);font-family:inherit}
+.slot.lock{opacity:.8;font-size:12px}
+.slot.on{background:#10302d;color:var(--ok)}
+#bot{background:#090f1d}
+#hint{font-size:13px;color:var(--ok);font-weight:600;line-height:1.4;padding:3px 3px 8px;word-break:keep-all}
+#toast,body.rail #toast{position:static;transform:none;max-width:none;display:none;padding:3px 6px;white-space:normal;background:#101f32;word-break:keep-all;line-height:1.3;margin-bottom:5px}
+#notice{position:relative}
+#bot #toast.on{pointer-events:auto;display:block}
+#bot:has(#toast.on) #hint{display:none}
+body.rail #slots{flex-wrap:nowrap;overflow-x:auto}
+body.rail #notice:has(.slot:nth-child(6)) #slots{display:grid;grid-template-columns:repeat(3,1fr)}
+body.rail .wi{display:none}
+body.rail .wn{font-size:12px}
+body.rail #topR{flex:none}
+@media(max-height:430px){body.rail #notice:has(.slot:nth-child(6)) #slots{display:flex}body.rail .slot{min-width:44px}body.rail #slots{gap:3px}body.rail #bot{padding-inline:5px}body.rail{--rail:clamp(292px,30vw,380px)}}
+@media(max-height:530px) and (max-width:509px){#wlist{max-height:70px}#stage{min-height:40px}}
+body.rail #wlist{min-height:56px}
+#ovt{font-size:17px}
+#ovb{font-size:14px}
+#ovb .card p,.pl .g{font-size:13px;line-height:1.55}
+#ovb .card p{color:#bac7de}
+#ovb .card h4{color:var(--ink)}
+dialog{width:min(90vw,370px);background:#101b30;color:var(--ink);border:1px solid #344967;border-radius:18px;padding:22px;word-break:keep-all}
+dialog::backdrop{background:#020713cc}
+dialog h3{margin:0}dialog p{line-height:1.6;white-space:pre-line;font-size:14px}
+dialog footer{display:flex;gap:8px}dialog button{flex:1;min-height:46px;border-radius:10px;border:0;background:#253451;color:white;font-weight:700}
+#apply{background:var(--ok);color:#052a21;flex:1.6}
+#bHelp.available{border-color:var(--ok);color:var(--ok)}
+@media(max-width:365px){#top{padding:5px;gap:3px}#topL{gap:3px}#cr{font-size:16px}#crs,#frag,#prog,#goal{font-size:11px}#hint,.wn{font-size:12px}.wi{display:none}.wb{min-width:74px}#wlist{max-height:25vh}}
+@media(max-height:470px){body.rail #top{padding:3px 8px;row-gap:2px}body.rail #topR{display:grid;grid-template-columns:1fr auto;gap:0 6px;text-align:left}body.rail #goal{grid-column:1/-1}body.rail #bot{padding-top:2px}body.rail #hint{font-size:12px;padding:1px 0 4px}body.rail #notice{flex:none}}
 </style>
 </head>
 <body>
 
 <div id="top">
   <div id="topL">
-    <button class="ico" id="bMenu" title="행성">🪐</button>
+    <button class="ico" id="bMenu" title="행성" style="font-size:13px">행성</button>
     <button class="ico" id="bPrs" title="환생">⊕</button>
-    <button class="ico" id="bHelp" title="도움말">?</button>
+    <button class="ico" id="bHelp" title="도움말 및 설정" style="font-size:13px">설정</button>
   </div>
   <div id="topC">
     <div id="cr">0 CR</div>
@@ -276,19 +325,21 @@ body.rail #card{right:var(--rail);height:34%}
 <div id="stage">
   <canvas id="cv"></canvas>
 </div>
-<div id="toast"></div>
+
 
 <div id="bot">
-  <div id="slots"></div>
+  <div id="hint"></div>
+  <div id="toast" role="status"></div><div id="notice"><div id="slots"></div></div>
   <div id="wlist"></div>
   <div id="act">
     <button class="ab" id="aRetry">다시</button>
     <button class="ab" id="aNext">다음 행성</button>
-    <button class="ab" id="aShop">🔧 정비</button>
-    <button class="ab hot" id="aPrs">⊕ 환생</button>
+    <button class="ab" id="aShop">정비</button>
+    <button class="ab" id="aPrs">⊕ 환생</button>
   </div>
 </div>
 
+<dialog id="promptBox" aria-labelledby="promptTitle"><h3 id="promptTitle"></h3><p id="promptText"></p><footer><button id="later">취소</button><button id="apply">확인</button></footer></dialog>
 <div id="card">
   <canvas id="cardShip" width="128" height="128"></canvas>
   <div id="cardAff"></div>
@@ -1429,9 +1480,36 @@ function load(){
   }catch(e){ return JSON.parse(JSON.stringify(DEF)); }
 }
 let saveT=0;
+// Store only changed cells. The base map is deterministic for each planet.
+function checkpoint(){
+  const cells=[];
+  for(let i=0;i<P.type.length;i++){
+    if(P.hp[i]!==P.hp0[i]) cells.push(i,Math.max(0,P.hp[i]),P.seized[i]);
+  }
+  return {schema:1,idx:P.idx,total:P.total,cells,goalTimer,bestChain,runCR,cleared,failed,
+    autoNext,autoRetry,skill3Col,skill3T,seizedCR,sealedPlanet,pulseClock,cool,
+    ship:[(ship.x-ox)/cell,(ship.y-oy)/cell,ship.vx,ship.vy,ship.a]};
+}
+function restore(r){
+  if(!r || r.schema!==1 || r.idx!==P.idx || r.total!==P.total || !Array.isArray(r.cells)) return false;
+  for(let k=0;k<r.cells.length;k+=3){
+    const i=r.cells[k], hp=r.cells[k+1];
+    if(!P.type[i] || !Number.isFinite(hp) || hp<0 || hp>P.hp0[i]) return false;
+    P.hp[i]=hp;
+    if(!hp){ P.type[i]=EMPTY; P.left--; P.seized[i]=r.cells[k+2]; }
+  }
+  ({goalTimer,bestChain,runCR,cleared,failed,autoNext,autoRetry,skill3Col,skill3T,seizedCR,sealedPlanet,pulseClock,cool}=r);
+  if(cleared && !autoNext) autoNext=3;
+  if(failed && !autoRetry) autoRetry=4;
+  winToastPending=skill3Col>=0;
+  return true;
+}
+let saveError=false;
 function save(){
+  if(P) S.board=checkpoint();
   S.t=Date.now();
-  try{ localStorage.setItem(SKEY, JSON.stringify(S)); }catch(e){}
+  try{ localStorage.setItem(SKEY, JSON.stringify(S));saveError=false;return true; }
+  catch(e){if(!saveError) toast('저장 실패 · 브라우저 저장 공간을 확인하세요');saveError=true;return false;}
 }
 
 /* 영구 강화 효과 */
@@ -1537,7 +1615,7 @@ function watchStage(){
  *     `go()`(행성 입장) 와 `pickOnWidthChange()`(창 폭 변화, `14-ui.js` 의 resize 배선).
  * ⚠️ 가짜 DOM(검사 하네스)에서는 CSS 가 안 먹혀 두 측정이 같게 나온다 ⇒ **현 배치를 유지**한다.
  *   그래서 `innerWidth` 가 숫자가 아니면 아예 손대지 않는다 — 헤드리스 검사는 한 줄도 안 바뀐다. */
-const RAIL_MIN_W = 600;   // 1차 관문 — 이보다 좌으면 띠를 깔 자리 자체가 없다
+const RAIL_MIN_W = 510;   // 1차 관문 — 이보다 좌으면 띠를 깔 자리 자체가 없다
 const RAIL_GAIN  = 2;     // 바꾸려면 cell 이 이만큼은 커져야 한다(px)
 function cellIn(w,h){ return Math.max(2, Math.floor(Math.min(w/P.cols, h/P.rows))); }
 let _pickW = -1;             // 마지막으로 **고를 때** 본 창 폭. 높이는 안 적는다 — 아래 `pickOnWidthChange` 참조
@@ -1551,7 +1629,7 @@ function pickLayout(){
   b.add('rail');    const railC = cellIn(stage.clientWidth, stage.clientHeight);
   /* 현 배치를 기준으로 **상대편이 2px 이상 크지 않으면** 그대로 둔다.
    * 처음 부를 때도 같은 규칙을 쓴다 — 초기 상태는 세로쌓기라, 띠가 이기면(폴드7 18 vs 13) 그때 넘어간다. */
-  const useRail = was ? !(colC >= railC + RAIL_GAIN) : (railC >= colC + RAIL_GAIN);
+  const useRail = window.innerHeight<470 ? true : was ? !(colC >= railC + RAIL_GAIN) : (railC >= colC + RAIL_GAIN);
   if(useRail) b.add('rail'); else b.remove('rail');
   return useRail;
 }
@@ -2451,8 +2529,8 @@ function goalText(){
   const g=P.def.goal;
   if(g.t==='clear') return '전부 캐기';
   if(g.t==='core')  return '코어 파괴'+(g.sec?' · '+Math.ceil(goalTimer)+'초':'');
-  if(g.t==='timed') return Math.round(g.pct*100)+'% · '+Math.ceil(goalTimer)+'초';
-  if(g.t==='chain') return '연쇄 '+g.n+'회 (최고 '+bestChain+')';
+  if(g.t==='timed') return '목표 '+Math.round(g.pct*100)+'% · '+Math.ceil(goalTimer)+'초';
+  if(g.t==='chain') return '연쇄 '+bestChain+' / '+g.n+'회';
   return '';
 }
 function checkGoal(reason){
@@ -2510,6 +2588,7 @@ let last=0, acc=0, running=true;
 function frame(ts){
   requestAnimationFrame(frame);
   if(!P||!layer) return;
+  if($('promptBox').open || (P.def.goal.sec && $('ov').classList.contains('on'))){last=ts;return;}
   if(!last) last=ts;
   let dt=(ts-last)/1000; last=ts;
   if(dt>0.25) dt=0.25;            // 탭 전환 후 한꺼번에 몰아치는 것 방지
@@ -3244,11 +3323,26 @@ function draw(){
 let uiT=0;
 const $=id=>document.getElementById(id);
 function toast(t){
-  const el=$('toast'); el.textContent=t; el.classList.add('on');
+  const el=$('toast'); el.onclick=()=>el.classList.remove('on'); el.textContent=t; el.classList.add('on');
   clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'), 3200);
 }
 
+function guidance(){
+  if(saveError) return '저장 실패 · 브라우저 저장 공간을 확인하세요';
+  if(cleared) return '채굴 완료 · 다음 행성까지 '+Math.ceil(autoNext)+'초';
+  if(failed) return '시간 초과 · 재도전까지 '+Math.ceil(autoRetry)+'초';
+  const w=WEAPONS.filter(w=>affOf(w.id)>1).sort((a,b)=>affOf(b.id)-affOf(a.id))[0];
+  if(w){
+    const d=S.own.includes(w.id)?wDmg(w.id):w.dps*perkDmg();
+    return (S.own.includes(w.id)?'추천 · ':'추천(미보유) · ')+w.name+'　'+fmt(d)+' → '+fmt(d*affOf(w.id))+'/s';
+  }
+  if(S.lv.drill===1 && S.own.length===1)
+    return S.cr>=wCost('drill')?'첫 강화 가능 · 아래 강화 버튼을 누르세요':'자동 채굴 중 · '+wCost('drill')+' CR로 첫 무기 강화';
+  const next=WEAPONS.find(w=>!S.own.includes(w.id));
+  return next?'다음 무기 · '+next.name+'　'+fmt(wUnlockCost(next.id))+' CR':'자동 채굴 중 · 슬롯을 눌러 무기 교체';
+}
 function drawUI(){
+  $('hint').textContent=guidance();
   $('cr').textContent = fmt(S.cr)+' CR';
   let dps=0; for(const id of S.slots) if(id) dps += wDmg(id)*affOf(id);
   $('crs').textContent = '파괴력 '+fmt(dps)+'/s';
@@ -3258,7 +3352,7 @@ function drawUI(){
   $('frag').textContent = fmt(S.frag)+' 조각';
   if(!P) return;
   $('pname').textContent = P.def.n;
-  $('prog').textContent = fmt(P.total-P.left)+' / '+fmt(P.total);
+  $('prog').textContent = P.def.goal.t==='timed' ? '현재 '+Math.floor((1-P.left/P.total)*100)+'%' : fmt(P.total-P.left)+' / '+fmt(P.total);
   $('goal').textContent = cleared?'✔ 완료':failed?'✖ 실패':goalText();
 
   /* 🔴 격자 위 상성 글자(`#affin`)는 **뺐다** (TG-08 판정, 2026-12-14). 이유 셋:
@@ -3269,7 +3363,6 @@ function drawUI(){
    * ⚠️ 남은 구멍: 카드는 (a')(b') 일 때만 뜨므로, **이미 맞는 무기를 끼고 있으면 상성을 볼 자리가 없다.**
    *   「할 행동이 없는 정보는 안 띄운다」와 맞는 처리지만, 보고 싶으면 **호출 시트**에서 보면 된다(플레이어가 연다). */
 
-  drawMini();
   drawSlots();
   drawList();
   $('aNext').textContent = cleared ? '다음 행성 ▶' : '다음 행성';
@@ -3292,17 +3385,31 @@ function drawSlots(){
   const el=$('slots'); const n=slotCount();
   let h='';
   for(let k=0;k<BAL.slotsMax;k++){
-    if(k>=n){ h+='<div class="slot lock">🔒</div>'; continue; }
+    if(k>=n){ h+='<button class="slot lock" data-lock>잠김 +'+(BAL.slotsMax-n)+'</button>'; break; }
     const id=S.slots[k];
-    if(!id){ h+='<div class="slot" data-s="'+k+'">+</div>'; continue; }
+    if(!id){ h+='<button class="slot" aria-label="'+(k+1)+'번 슬롯" data-s="'+k+'">+</button>'; continue; }
     const w=WBY[id];
-    h+='<div class="slot on" data-s="'+k+'">'+w.ic+'<div class="lv">'+(S.lv[id]||0)+'</div></div>';
+    h+='<button class="slot on" aria-label="'+w.name+' 교체" data-s="'+k+'">'+w.ic+'<span class="lv">Lv.'+(S.lv[id]||0)+'</span></button>';
   }
-  el.innerHTML=h;
+  if(el._html!==h){el.innerHTML=h;el._html=h;}
 }
 
 function drawList(){
   const el=$('wlist');
+  const key=JSON.stringify([P.idx,S.lv,S.slots,S.perk.dmg]);
+  if(el._key===key){
+    if(S.cr===el._cr)return;
+    el._cr=S.cr;
+    for(const btn of el.querySelectorAll('button')){
+      const id=btn.dataset.b||btn.dataset.u, cost=btn.dataset.b?wCost(id):wUnlockCost(id);
+      btn.classList.toggle('no',S.cr<cost);
+      btn.classList.toggle('lk',!!btn.dataset.u && S.cr>=cost);
+      const bar=btn.parentNode.querySelector('.wbar');
+      if(bar)bar.style.width=Math.min(100,S.cr/cost*100)+'%';
+    }
+    return;
+  }
+  el._cr=S.cr;
   let h='';
   for(const w of WEAPONS){
     const owned = S.own.indexOf(w.id)>=0;
@@ -3315,7 +3422,7 @@ function drawList(){
       h+='<div class="w"><div class="wi">'+w.ic+'</div><div class="wm">'
        + '<div class="wn">'+w.name+' <span style="color:var(--dim);font-weight:400">잠김</span></div>'
        + '<div class="wd">'+w.desc+'</div></div>'
-       + '<button class="wb '+(can?'lk':'no')+'" data-u="'+w.id+'">해제<br>'+fmt(c)+' CR</button></div>';
+       + '<button class="wb '+(can?'lk':'no')+'" data-u="'+w.id+'">획득<br>'+fmt(c)+' CR</button></div>';
       continue;
     }
     const c = wCost(w.id);
@@ -3329,10 +3436,11 @@ function drawList(){
      + '<div class="wn">'+w.name+' <span style="color:var(--dim);font-weight:400">Lv.'+lv+'</span>'
      + (a>1?'<span class="tag">×'+a.toFixed(1)+'</span>':'')
      + (eq?'<span class="tag" style="color:var(--gold);border-color:#4a3a1c">장착</span>':'')
-     + '</div><div class="wd">파괴력 '+fmt(d)+'/s</div></div>'
+      + '</div><div class="wd">'+(eq?'파괴력 ':'장착 시 ')+fmt(d)+' → '+fmt(w.dps*Math.pow(lv+1,BAL.dmgPow)*perkDmg()*a)+'/s</div></div>'
      + '<button class="wb '+(can?'':'no')+'" data-b="'+w.id+'">강화 +1<br>'+fmt(c)+' CR</button></div>';
   }
-  el.innerHTML=h;
+  // Avoid replacing a button between touchstart and click while CR accumulates.
+  el.innerHTML=h; el._key=key;
 }
 
 /* 클릭 처리 — 목록을 다시 그려도 살아남게 위임으로 받는다. */
@@ -3345,7 +3453,7 @@ $('wlist').addEventListener('click', e=>{
     S.cr-=c; S.own.push(id); S.lv[id]=1;
     const k=S.slots.indexOf(null);
     if(k>=0 && k<slotCount()) S.slots[k]=id;
-    save(); drawUI(); toast(WBY[id].name+' 해제');
+    save(); drawUI(); toast(WBY[id].name+' 획득');
     cardMaybe();          // (a') 보유가 늘어 벤치가 새로 생겼나
   } else if(bb){
     const id=bb.getAttribute('data-b'), c=wCost(id);
@@ -3357,6 +3465,7 @@ $('wlist').addEventListener('click', e=>{
 /* 슬롯 — 누르면 장착할 무기를 고른다. */
 let pickSlot=-1;
 $('slots').addEventListener('click', e=>{
+  if(e.target.closest('[data-lock]')){ $('aPrs').click(); return; }
   const s=e.target.closest('[data-s]'); if(!s) return;
   pickSlot = +s.getAttribute('data-s');
   const own=S.own;
@@ -3367,7 +3476,7 @@ $('slots').addEventListener('click', e=>{
      + (a>1?' <span style="color:var(--ok)">×'+a.toFixed(1)+'</span>':'')+'</div>'
      + '<div class="g">Lv.'+(S.lv[id]||0)+' · 파괴력 '+fmt(wDmg(id)*a)+'/s</div></div></div>';
   }
-  h+='<div class="pl" data-pick=""><div class="m"><div class="n">비우기</div></div></div>';
+  if(S.slots[pickSlot] && S.slots.filter(Boolean).length>1) h+='<div class="pl" data-pick=""><div class="m"><div class="n">비우기</div></div></div>';
   openOv('슬롯 '+(pickSlot+1), h);
 });
 
@@ -3396,12 +3505,18 @@ function juiceEaseSync(){
 }
 function openOv(title, html){
   juiceEaseSync();
-  $('ovt').textContent=title; $('ovb').innerHTML=html; $('ov').classList.add('on');
+  $('ovb').scrollTop=0; $('ovt').textContent=title+(P.def.goal.sec?' · 시간 정지':''); $('ovb').innerHTML=html; $('ov').classList.add('on');
 }
 function closeOv(){ $('ov').classList.remove('on'); pickSlot=-1; shopNew={}; }
 $('ovx').onclick=closeOv;
 
 $('ovb').addEventListener('click', e=>{
+  if(e.target.closest('#sound')){
+    S.sound=JUICE.sound.on=!JUICE.sound.on;
+    if(S.sound) jSnd('buy');
+    $('sound').textContent='효과음 '+(S.sound?'켜짐':'꺼짐');save();return;
+  }
+  if(e.target.closest('#check')){ checkUpdate(true);return; }
   if(e.target.closest('#sheetGo')){ closeOv(); return; }
   const te=e.target.closest('[data-eq]');
   if(te){ sheetEquip(te.getAttribute('data-eq')); return; }
@@ -3412,14 +3527,18 @@ $('ovb').addEventListener('click', e=>{
       const was=S.slots.indexOf(id);
       if(was>=0) S.slots[was]=null;
     }
+    if(!id && S.slots.filter(Boolean).length<=1) return;
     S.slots[pickSlot]= id||null;
     save(); closeOv(); drawUI(); return;
   }
   const pl=e.target.closest('[data-go]');
-  if(pl){ const i=+pl.getAttribute('data-go'); closeOv(); go(i); return; }
+  if(pl){ const i=+pl.getAttribute('data-go'); travel(i); return; }
   const pk2=e.target.closest('[data-perk]');
   if(pk2){ buyPerk(pk2.getAttribute('data-perk')); return; }
-  if(e.target.closest('#doPrestige')){ doPrestige(); return; }
+  if(e.target.closest('#doPrestige')){
+    if(ppGain()>0) ask('환생하시겠습니까?', '크레딧과 무기, 행성 진행도가 초기화됩니다. 조각과 외형, 영구 강화는 유지됩니다.', '환생 · ⊕'+ppGain(),doPrestige);
+    return;
+  }
   if(e.target.closest('#buyGrade')){ buyGrade(); return; }
   const pp=e.target.closest('[data-part]');
   if(pp){ buyPart(pp.getAttribute('data-part')); return; }
@@ -3516,24 +3635,28 @@ function doPrestige(){
   S.cr=0; S.lv={drill:1}; S.own=['drill'];
   S.slots=new Array(BAL.slotsMax).fill(null); S.slots[0]='drill';
   S.cleared={}; S.planet=0; S.runBest=0;
-  save(); closeOv(); go(0);
+  closeOv(); go(0);
   toast('환생 완료 — ⊕'+gain+' 획득. 영구 강화는 그대로다');
 }
 
 /* 도움말 */
 $('bHelp').onclick=()=>{
-  openOv('어떻게 하나', `
+  openOv('설정 · 도움말', `
+<div class="card"><h4>CORE BREAKER　v${VERSION}</h4>
+<button class="big" id="sound">효과음 ${JUICE.sound.on?'켜짐':'꺼짐'}</button>
+<button class="big" id="check">업데이트 확인</button>
+<p id="checkInfo">새 버전이 나오면 플레이 중에 알려드립니다.</p></div>
 <div class="card"><h4>너는 안 쏜다</h4><p>배는 혼자 <b>가장 가까운 블록</b>을 캔다. 네가 하는 건 하나 — 어떤 무기를 키우고 어떤 걸 슬롯에 넣을지 고르는 것.</p></div>
 <div class="card"><h4>그래서 지형이 전부다</h4><p>배가 가장 가까운 걸 치기 때문에 <b>행성 모양이 곧 속도</b>다.<br>
-· 고리 → 배가 테두리를 돈다. <b>회전톱</b><br>
-· 흩어진 섬 → 이동에 시간을 쓴다. <b>산탄</b><br>
-· 성긴 격자 → 한 줄로 꿰면 쓸린다. <b>관통레이저</b><br>
-· 빽빽한 덩어리 → <b>연쇄</b><br>
-화면 오른쪽 위에 그 행성에 강한 무기가 써 있다.</p></div>
+· 고리 → 배가 테두리를 돈다. <b>1.5m 회전</b><br>
+· 흩어진 섬 → 이동에 시간을 쓴다. <b>500mm 3연장</b><br>
+· 성긴 격자 → 한 줄로 꿰면 쓸린다. <b>500mm 관통</b><br>
+· 빽빽한 덩어리 → <b>500mm 3연쇄</b><br>
+슬롯 위에 추천 무기와 상성 적용 전후 파괴력이 표시된다.</p></div>
 <div class="card"><h4>블록</h4><p>
 <span style="color:var(--rock)">■</span> 일반<br>
 <span style="color:var(--gold)">■</span> 금 — 크레딧 12배<br>
-<span style="color:var(--boom)">■</span> 폭발 — 깨지면 둘레를 즉사시킨다. <b>줄로 묻혀 있어서 한 방이 수십 칸을 날린다.</b> 박격포로 노려라<br>
+<span style="color:var(--boom)">■</span> 폭발 — 깨지면 둘레를 즉사시킨다. <b>줄로 묻혀 있어서 한 방이 수십 칸을 날린다.</b> 1.5m 곡사로 노려라<br>
 <span style="color:var(--armor)">■</span> 장갑 — 9배 단단하다<br>
 <span style="color:var(--core)">■</span> 코어 — 목표인 행성이 있다</p></div>
 <div class="card"><h4>막히면 환생</h4><p>크레딧과 무기를 전부 버리고 ⊕를 받는다. ⊕로 사는 강화는 영원히 남는다. 다음 판은 훨씬 빠르다.</p></div>
@@ -3541,13 +3664,19 @@ $('bHelp').onclick=()=>{
 };
 
 /* 다시 / 다음 */
-$('aRetry').onclick=()=>go(P.idx);
-$('aNext').onclick=()=>go(P.idx+1);
+function travel(i){
+  const move=()=>{closeOv();go(i);};
+  if(!cleared && !failed && (P.left<P.total || P.def.goal.sec))
+    ask(i===P.idx?'다시 시작할까요?':planetDef(i).n+'으로 이동할까요?', '지금까지 얻은 재화와 장비는 남고, 현재 행성의 채굴 진행도는 초기화됩니다.',i===P.idx?'다시 시작':'이동',move);
+  else move();
+}
+$('aRetry').onclick=()=>travel(P.idx);
+$('aNext').onclick=()=>travel(P.idx+1);
 
 /* ═══════════════════════════════════════════════════════════════
    15. 행성 입장
    ═══════════════════════════════════════════════════════════════ */
-function go(i){
+function go(i,resume){
   if(i<0) i=0;
   P = buildPlanet(i);
   S.planet=i;
@@ -3561,6 +3690,8 @@ function go(i){
   /* 행성 전환 이징 — 보드를 감싼 `#stage` 의 불투명도만 0 → 1 로 올린다(캔버스에는 안 건다).
    * 상태·타이머는 한 줄도 안 기다린다: 판은 이 줄에서 이미 새 것이고, 달라지는 건 **보이는 것**뿐이다.
    * 클래스를 번갈아 붙이는 이유는 shell.head.html 의 주석 참조(같은 키프레임을 다시 재생시키려는 것). */
+  const restored=resume && restore(resume);
+  if(resume && !restored) P=buildPlanet(i);
   if(juiceEaseSync()){
     const c=$('stage').classList, a=c.contains('juice-a');
     c.remove(a?'juice-a':'juice-b'); c.add(a?'juice-b':'juice-a');
@@ -3573,8 +3704,11 @@ function go(i){
   ship.x = ox + P.cols*cell*0.5;
   ship.y = oy - cell*2;
   ship.vx=0; ship.vy=0;
+  if(restored && resume.ship){
+    const [x,y,vx,vy,a]=resume.ship;
+    ship={x:ox+x*cell,y:oy+y*cell,vx,vy,a};
+  }
   save(); drawUI();
-  toast('🪐 '+P.def.n+'\n'+P.def.sub+'\n목표 · '+goalLabel(g).replace('목표 · ',''));
   cardMaybe();            // (b') 이번 행성 상성 무기를 보유했는데 미장착인가
 }
 
@@ -3599,15 +3733,63 @@ function offline(){
 /* 창 크기가 바뀔 때: **폭이 바뀜을 때만** 배치를 다시 고른다(접었다 펴는 것).
  * 높이만 바뀜면(주소창 접힘) 배치는 고정이고 칸 크기만 따라온다 — `08-viewport.js` 의 `pickOnWidthChange` 주석. */
 window.addEventListener('resize', ()=>{ pickOnWidthChange(); resize(); drawUI(); });
+const VERSION=Number(document.querySelector('meta[name="cb-version"]').content);
+const box=$('promptBox');
+function ask(title,body,ok,action,cancel='취소'){
+  $('promptTitle').textContent=title;
+  $('promptText').textContent=body;
+  $('apply').textContent=ok;
+  $('later').textContent=cancel;
+  $('later').onclick=()=>box.close();
+  $('apply').onclick=()=>{if(action()!==false)box.close();};
+  box.showModal();
+}
+let checking=false, deferred=0, checkedAt=0;
+async function checkUpdate(manual=false){
+  if(checking || document.hidden || box.open || !/^https?:$/.test(location.protocol)) return;
+  if(!manual && (Date.now()-checkedAt<30000 || $('ov').classList.contains('on')))return;
+  const info=t=>{if(manual && $('checkInfo')) $('checkInfo').textContent=t;};
+  checking=true; checkedAt=Date.now();
+  info('새 버전을 확인하고 있습니다…');
+  const control=new AbortController(), timeout=setTimeout(()=>control.abort(),10000);
+  try{
+    const url=new URL('./',location.href);
+    url.searchParams.set('check','version');
+    const res=await fetch(url,{cache:'no-cache',signal:control.signal});
+    if(!res.ok)throw Error();
+    const match=(await res.text()).match(/<meta name="cb-version" content="(\d+)">/);
+    if(!match)throw Error();
+    const version=Number(match[1]);
+    if(version<=VERSION){info('현재 최신 버전입니다.');return;}
+    $('bHelp').classList.add('available');
+    info('v'+version+' 업데이트 가능');
+    if(box.open || document.hidden || (!manual && (deferred>=version || $('ov').classList.contains('on')))) return;
+    deferred=version;
+    ask('새 버전으로 업데이트하시겠습니까?', 'CORE BREAKER  v'+VERSION+' → v'+version+'\n지금까지의 진행 상황을 저장한 뒤 새 버전을 엽니다.', '지금 업데이트',()=>{
+      if(!save()){ $('promptText').textContent='저장하지 못해 업데이트를 중단했습니다. 브라우저 저장 공간을 확인하세요.';return false;}
+      url.search='?v='+version+'&t='+Date.now();
+      location.replace(url.href);
+      return false;
+    },'나중에');
+  }catch(e){info('확인하지 못했습니다. 연결을 확인한 뒤 다시 시도하세요.');}
+  finally{clearTimeout(timeout);checking=false;}
+}
+setInterval(()=>checkUpdate(),300000);
+setTimeout(()=>checkUpdate(),1800);
 if(!S.slots || S.slots.length<BAL.slotsMax){
   const s=new Array(BAL.slotsMax).fill(null);
   (S.slots||[]).forEach((v,i)=>{ if(i<BAL.slotsMax) s[i]=v; });
   if(s.indexOf('drill')<0) s[0]='drill';
   S.slots=s;
 }
+if(!S.slots.slice(0,slotCount()).some(Boolean)) S.slots[0]='drill';
+JUICE.sound.on=!!S.sound;
+JUICE.ease.on=!matchMedia('(prefers-reduced-motion: reduce)').matches;
 offline();
 resize();
-go(S.planet||0);
+go(S.planet||0,S.board);
+window.addEventListener('pagehide',()=>save());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else checkUpdate();});
 requestAnimationFrame(frame);
 
 // 테스트에서 안을 들여다볼 수 있게 열어둔다.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#06070d">
-<meta name="cb-version" content="11">
+<meta name="cb-version" content="12">
 <title>CORE BREAKER</title>
 <style>
 /* ──────────────────────────────────────────────────────────────
@@ -299,6 +299,37 @@ dialog footer{display:flex;gap:8px}dialog button{flex:1;min-height:46px;border-r
 #bHelp.available{border-color:var(--ok);color:var(--ok)}
 @media(max-width:365px){#top{padding:5px;gap:3px}#topL{gap:3px}#cr{font-size:16px}#crs,#frag,#prog,#goal{font-size:11px}#hint,.wn{font-size:12px}.wi{display:none}.wb{min-width:74px}#wlist{max-height:25vh}}
 @media(max-height:470px){body.rail #top{padding:3px 8px;row-gap:2px}body.rail #topR{display:grid;grid-template-columns:1fr auto;gap:0 6px;text-align:left}body.rail #goal{grid-column:1/-1}body.rail #bot{padding-top:2px}body.rail #hint{font-size:12px;padding:1px 0 4px}body.rail #notice{flex:none}}
+#result[hidden],#signal[hidden]{display:none}
+#result{position:absolute;inset:0;margin:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;max-width:min(92%,318px);height:min(84%,176px);padding:6px;background:radial-gradient(ellipse at 50% 55%,#213553,#0c1629 78%);border:1px solid #45628a;border-radius:16px;color:#ffd175;box-shadow:0 9px 22px #03081280;overflow:hidden}
+#resultTitle{font-size:18px;font-weight:750}
+#resultDetail{font-size:12px;color:#c3d2e7}
+#amount,#demoDigits,#smallAmount{display:inline-flex;gap:3px;vertical-align:middle;font-variant-numeric:tabular-nums}
+#amount i,#demoDigits i,#smallAmount i{display:inline-block;font:800 36px/1.35 ui-monospace,monospace}
+:is(#amount,#demoDigits) i{font-size:clamp(22px,6.8vw,32px);background:linear-gradient(#142036,#253755 49%,#111d32 51%,#1b2a42);padding:0 5px;border-radius:5px;box-shadow:0 2px #040918}
+:is(#amount,#demoDigits) i.spin,#smallAmount i.spin{position:relative;overflow:hidden;vertical-align:middle}
+#smallAmount i.spin{animation:reel var(--stop) ease-out both}
+:is(#amount,#demoDigits) i.spin::after{position:absolute;left:0;right:0;top:0;text-align:center;content:attr(data-strip);white-space:pre;background:#1b2c47;animation:wind var(--stop) cubic-bezier(.22,.6,.34,1) both;pointer-events:none}
+@keyframes wind{0%{transform:translateY(-87.5%);filter:blur(2px)}75%{filter:blur(.6px)}94%{transform:translateY(1.4%)}100%{transform:translateY(0);filter:none}}
+@keyframes reel{0%{transform:translateY(-25%);filter:blur(4px);opacity:.25}28%{transform:translateY(18%);filter:blur(3px)}46%{transform:translateY(-20%)}70%{transform:translateY(10%);filter:blur(2px)}85%{transform:translateY(-6%);filter:blur(0)}100%{transform:none;opacity:1}}
+#unit{font-size:16px;margin-left:7px}
+#result[data-type=fail]{color:#d4ddef}
+#result.burst::before,#result.burst::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;opacity:0;box-shadow:-102px 5px #ffb444,100px -8px #7bffe1,-74px -43px #80ddff,78px -43px #ff90bc,-65px 45px #ffe383,75px 39px #78d6ff,-12px 58px #ffabcf,16px -56px #75ffd3;animation:chips .54s .62s ease-out}
+#result.burst::after{animation-delay:.74s;rotate:12deg}
+@keyframes chips{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.6)}}
+#infoLine{position:relative}
+#signal{position:absolute;inset:0;display:flex;align-items:center;gap:4px;background:#0c192b;color:var(--ok);font-size:12px;padding:0 5px;border-radius:5px;overflow:hidden;white-space:nowrap}
+#signal[data-type=gold],#signal[data-type=unlock]{color:var(--gold)}
+#signalDetail{margin-left:auto;color:#deebff;text-overflow:ellipsis;overflow:hidden}
+#smallAmount i{font-size:14px}
+#spoken{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+#bot:has(#toast.on) #infoLine{display:none}
+#ovb .pref{display:flex;gap:7px;margin:8px 0}
+#ovb .pref button{flex:1;min-height:44px;font:600 13px system-ui;border:1px solid #334467;border-radius:9px;background:#141f33;color:#ccddf9}
+#ovb .pref button[aria-pressed=true]{background:#16433c;border-color:#41d3ae;color:#74fadd}
+#shopShip{border-radius:12px;background:radial-gradient(#1e324c,transparent 70%)}
+@media(max-height:470px){#signal{font-size:11px}}
+#demo{display:flex;align-items:center;justify-content:space-evenly;gap:6px;width:100%;background:#0c182b;color:var(--gold);border:1px solid #314264;border-radius:12px;padding:10px 6px;font-size:13px;min-height:62px}
+#demoDigits i{font-size:21px}
 </style>
 </head>
 <body>
@@ -324,11 +355,18 @@ dialog footer{display:flex;gap:8px}dialog button{flex:1;min-height:46px;border-r
 
 <div id="stage">
   <canvas id="cv"></canvas>
+  <button id="result" hidden aria-label="결과 숫자 바로 보기">
+    <strong id="resultTitle"></strong>
+    <span><span id="amount"></span><b id="unit"></b></span>
+    <span id="resultDetail"></span>
+  </button>
 </div>
 
 
 <div id="bot">
-  <div id="hint"></div>
+  <div id="infoLine"><div id="hint"></div>
+    <div id="signal" hidden><strong id="signalTitle"></strong><span id="smallAmount"></span><b id="smallUnit"></b><span id="signalDetail"></span></div>
+  </div><span id="spoken" role="status"></span>
   <div id="toast" role="status"></div><div id="notice"><div id="slots"></div></div>
   <div id="wlist"></div>
   <div id="act">
@@ -409,7 +447,7 @@ const WEAPONS = [
   { id:'drill',  ic:'⌖', name:'500mm 단발',  dps:3,    cost:8,
     desc:'구경 500mm — 가장 가까운 한 칸만 뚫는다. 대신 제일 빠르다.' },
   { id:'scatter',ic:'✴', name:'500mm 3연장', dps:7,    cost:300,
-    desc:'500mm 세 발을 주변으로 흩뿌린다. 흩어진 지형에 강하다.' },
+    desc:'가까운 최대 3칸에 분산 사격. 상성 행성은 각 탄에 전력 집중.' },
   { id:'chain',  ic:'⌁', name:'500mm 3연쇄', dps:18,   cost:2500,
     desc:'500mm 한 발이 이웃으로 두 번 튄다. 빽빽할수록 강하다.' },
   { id:'saw',    ic:'✺', name:'1.5m 회전',   dps:46,   cost:1.5e4,
@@ -1419,6 +1457,18 @@ function buildPlanet(idx){
       if(Math.hypot(i,j)<=gr && at(gx+i,gy+j)===ROCK) type[(gy+j)*C+(gx+i)]=GOLD;
   }
 
+  // Goal and armor are rolled separately. Convert one existing rock so indices and totals stay stable.
+  let addedCore=-1;
+  if(d.goal.t==='core' && !type.includes(CORE)){
+    let distance=Infinity;
+    for(const i of cells){
+      if(type[i]!==ROCK)continue;
+      const dist=(i%C-cx)**2+(Math.floor(i/C)-cy)**2;
+      if(dist<distance){addedCore=i;distance=dist;}
+    }
+    if(addedCore<0)addedCore=type.findIndex(t=>t!==EMPTY);
+    type[addedCore]=CORE;
+  }
   /* ── 체력. 행성이 깊어질수록 커지는 유일한 숫자. ── */
   const mul = Math.pow(BAL.hpGrow, idx);
   const base = BAL.hpBase*mul;
@@ -1437,7 +1487,7 @@ function buildPlanet(idx){
    * 스킬 3 「일괄 결재」(구역 3)가 승리 뒤 **금·코어·장갑이었던 자리**만 골라 거둬가므로 그 자리가 필요하다.
    * ⚠️ **저장본에 안 들어간다** — `06-save.js` 는 `S` 만 저장하고 격자는 복귀 때 `go()` 가 새로 만든다(실측).
    *    판 안에서만 사는 값이라 넣을 필요가 없다. 넣으면 저장본만 커지고 두 곳이 어긋날 자리가 생긴다. */
-  return { def:d, cols:C, rows:R, type, hp, hp0:hp.slice(), seized:new Uint8Array(C*R), total, left:total, idx };
+  return { addedCore, def:d, cols:C, rows:R, type, hp, hp0:hp.slice(), seized:new Uint8Array(C*R), total, left:total, idx };
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -1486,14 +1536,20 @@ function checkpoint(){
   for(let i=0;i<P.type.length;i++){
     if(P.hp[i]!==P.hp0[i]) cells.push(i,Math.max(0,P.hp[i]),P.seized[i]);
   }
-  return {schema:1,idx:P.idx,total:P.total,cells,goalTimer,bestChain,runCR,cleared,failed,
+  return {schema:2,idx:P.idx,total:P.total,cells,goalTimer,bestChain,runCR,cleared,failed,
     autoNext,autoRetry,skill3Col,skill3T,seizedCR,sealedPlanet,pulseClock,cool,
     ship:[(ship.x-ox)/cell,(ship.y-oy)/cell,ship.vx,ship.vy,ship.a]};
 }
 function restore(r){
-  if(!r || r.schema!==1 || r.idx!==P.idx || r.total!==P.total || !Array.isArray(r.cells)) return false;
+  if(!r || ![1,2].includes(r.schema) || r.idx!==P.idx || r.total!==P.total || !Array.isArray(r.cells)) return false;
   for(let k=0;k<r.cells.length;k+=3){
-    const i=r.cells[k], hp=r.cells[k+1];
+    const i=r.cells[k];
+    let hp=r.cells[k+1];
+    if(r.schema===1 && i===P.addedCore && !r.cleared){
+      // Preserve other mined cells and previously paid rewards on old maps.
+      if(!hp) continue;
+      hp=Math.min(P.hp0[i],hp*BAL.coreHp);
+    }
     if(!P.type[i] || !Number.isFinite(hp) || hp<0 || hp>P.hp0[i]) return false;
     P.hp[i]=hp;
     if(!hp){ P.type[i]=EMPTY; P.left--; P.seized[i]=r.cells[k+2]; }
@@ -1997,7 +2053,14 @@ function hit(i, dmg, depth){
     }
   }
 
-  if(t===CORE) checkGoal('core');
+  if(t===GOLD && !firstGold){
+    firstGold=true;
+    reward('gold','첫 금맥',got,'CR','금 블록 ×12');
+  }
+  if(t===CORE){
+    if(!firstCore){firstCore=true;reward('core','코어 파괴',got,'CR','조각 +1');}
+    checkGoal('core');
+  }
   // 마지목 블록은 여기서 바로 트집는다. 루프의 주기 검사만 믿으면
   // 마무리 터지고 나서 0.25초 뒤에 클리어가 떨려 붙는다.
   if(P.left<=0) checkGoal();
@@ -2149,15 +2212,19 @@ function fire(id, dmg){
   } else if(id==='scatter'){
     const i=nearest(ship.x,ship.y,true); if(i<0) return;
     const x=i%P.cols, y=(i-x)/P.cols;
-    const pts=[];                               // 항상 3개. 빗나간 알갱이도 그린다 — 맞은 것만 그으면 「3개를 동시에」가 안 보인다
-    for(let k=0;k<3;k++){
-      const xx=x+Math.round((Math.random()-.5)*7), yy=y+Math.round((Math.random()-.5)*7);
-      const tx=ox+xx*cell+cell/2, ty=oy+yy*cell+cell/2;     // gx()/gy() 는 보드 밖 인덱스에 못 쓴다
-      if(xx<0||yy<0||xx>=P.cols||yy>=P.rows){ pts.push({tx,ty,i:-1}); continue; }
-      const j=yy*P.cols+xx;
-      if(P.type[j]===EMPTY){ pts.push({tx,ty,i:-1}); continue; }
-      pts.push({tx,ty,i:j});
-      chain += hit(j,dmg/3,0);
+    // Acquire distinct live cells before firing. Distance first, random tie-break.
+    const targets=[], pts=[];
+    for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+      const xx=x+dx, yy=y+dy, j=yy*P.cols+xx;
+      if(xx>=0 && xx<P.cols && yy>=0 && yy<P.rows && P.type[j])
+        targets.push({j,d:dx*dx+dy*dy,r:Math.random()});
+    }
+    targets.sort((a,b)=>a.d-b.d || a.r-b.r);
+    const per=affOf(id)>1?dmg:dmg/3;
+    for(const {j} of targets.slice(0,3)){
+      if(P.type[j]===EMPTY)continue;
+      pts.push({tx:gx(j),ty:gy(j),i:j});
+      chain+=hit(j,per,0);
     }
     shoot({k:'scatter', x:ship.x, y:ship.y, pts});
 
@@ -2229,7 +2296,10 @@ function fire(id, dmg){
 
   if(chain>1){
     lastChain=chain;
-    if(chain>bestChain) bestChain=chain;
+    if(chain>bestChain){
+      bestChain=chain;
+      if(chain>=6)reward('chain','이번 판 최고',chain,'칸','한 발 연쇄');
+    }
     if(chain>=6) pops.push({x:ship.x,y:ship.y-cell*2,v:'연쇄 '+chain,c:'#ff6a3d',l:1.1});
     if(P.def.goal.t==='chain' && chain>=P.def.goal.n) checkGoal('chain');
   }
@@ -2345,9 +2415,9 @@ function juice(ev){
   juiceStat.calls++;
   juiceStat.byEvent[ev] = (juiceStat.byEvent[ev] || 0) + 1;
   /* 소리 — 보통 칸만 초당 횟수를 묶는다 */
-  if(JUICE.sound.on){
+  if(JUICE.sound.on && !document.hidden && !['win','gold','core'].includes(ev) && performance.now()-noteTime>300){
     let pass = true;
-    if(ev === 'brk'){
+    if(ev === 'brk'||ev==='armor'){
       if(jNow - jLast < 1 / JSND_RATE) pass = false; else jLast = jNow;
     }
     if(pass){ if(jSnd(ev)) juiceStat.played++; }
@@ -2519,7 +2589,7 @@ function skill3Step(dt){
     }
     skill3Col++;
   }
-  if(skill3Col>=P.cols){ skill3Col=-1; flushWinToast(); }   // 장부는 압류가 끝나야 확정된다
+  if(skill3Col>=P.cols){ skill3Col=-1; flushWinToast(); save(); }   // 장부는 압류가 끝나야 확정된다
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -2539,7 +2609,7 @@ function checkGoal(reason){
   const g=P.def.goal;
   let done=false;
   if(g.t==='clear') done = P.left<=0;
-  else if(g.t==='core') done = reason==='core' || !P.type.includes(CORE);
+  else if(g.t==='core') done = reason==='core';
   else if(g.t==='timed') done = (1 - P.left/P.total) >= g.pct;
   else if(g.t==='chain') done = reason==='chain' || bestChain>=g.n;
   if(P.left<=0) done=true;
@@ -2559,7 +2629,11 @@ function win(){
    * 압류는 약 0.78초면 끝나 3초 창 안에 들어오고, 「장부는 결재가 끝나야 확정된다」는
    * 세계 설명과도 맞는다(아디 추천). 스킬1은 win() **앞**에서 돌아 이미 runCR 에 들어있다. */
   winToastPending = true;
-  if(!seizing) flushWinToast();
+  if(!seizing){
+    // Finish the current volley before reading the final amount.
+    const completed=P;
+    queueMicrotask(()=>{if(P===completed && cleared){flushWinToast();save();}});
+  }
   autoNext = 3;
   drawUI();
 }
@@ -2568,16 +2642,17 @@ let winToastPending = false;
 function flushWinToast(){
   if(!winToastPending || !P) return;
   winToastPending = false;
-  toast('🪐 '+P.def.n+' 완료 — '+fmt(runCR)+' CR 획득'
-        + (seizedCR>0 ? '\n⚑ 압류 회수 +'+fmt(seizedCR)+' CR' : '')
-        + '\n3초 뒤 다음 행성으로');
+  const extra=seizedCR>0?'회수 '+fmt(seizedCR)+' CR 포함':bestChain>=6?'최고 연쇄 '+bestChain+'칸':'목표 달성';
+  reward('win',P.def.n+' 완료',runCR,'CR',extra+'  ·  다음 행성 자동 이동');
   drawUI();
 }
 function lose(){
   if(failed||cleared) return;
   failed=true;
   autoRetry = 4;
-  toast('⏱ 시간 초과 — '+Math.round((1-P.left/P.total)*100)+'% 까지 캤다.\n4초 뒤 다시 들어간다. 무기를 키우면 다음엔 뚫린다');
+  const dug=P.total-P.left;
+  const need=P.def.goal.t==='timed'?'목표까지 '+Math.max(0,Math.ceil(P.total*P.def.goal.pct)-dug)+'칸':'코어에 도달하지 못했습니다';
+  reward('fail','시간 초과',dug,'칸 채굴',need+' · 4초 후 재도전');
   drawUI();
 }
 
@@ -2588,6 +2663,9 @@ let last=0, acc=0, running=true;
 function frame(ts){
   requestAnimationFrame(frame);
   if(!P||!layer) return;
+  if(shopCanvas && shopCanvas.isConnected && motionLevel() && ts-shopStamp>=40 && !$('promptBox').open){
+    shopStamp=ts; previewShip(shopCanvas,ts/1000);
+  }
   if($('promptBox').open || (P.def.goal.sec && $('ov').classList.contains('on'))){last=ts;return;}
   if(!last) last=ts;
   let dt=(ts-last)/1000; last=ts;
@@ -2600,7 +2678,7 @@ function frame(ts){
   juiceTick(dt);
   flashTick(dt);   // 꺼지는 칸 섬광 수명(ms). 시간을 **안 먹는다** — `dt` 를 읽기만 하고 줄이지 않는다(히트스톱과 다른 자리)
   const jdt = dt * juiceScale();
-  try{ step(jdt); cardTick(dt); draw(); }
+  try{ step(jdt); bankStep(dt); cardTick(dt); draw(); }
   catch(e){
     // 루프가 한 번 죽으면 게임이 통째로 멈춘다. 조용히 죽는 게 제일 나쁘다.
     running=false;
@@ -3242,6 +3320,74 @@ function drawZoneBoard(g, zb, z, s, x, y, a){
   if(d) put(d[0], d[1], col(zb.pKey));
 }
 
+// Pink mothership. Object axes: x forward, y starboard, z up. Orthographic camera.
+function paintHull(g,x,y,size,yaw,bank=0,grade=1,glass='#21dfca',time=0,metal=false){
+ const co=Math.cos(yaw),si=Math.sin(yaw),cr=Math.cos(bank),sr=Math.sin(bank);
+ const scale=size, mesh=[];
+ function project([u,v,h]){
+   let ry=v*cr-h*sr,z=h*cr+v*sr;
+   return [u*co-ry*si,(u*si+ry*co)*.975-z*.222,z*.975+(u*si+ry*co)*.222];
+ }
+ function face(color,...points){
+   const pts=points.map(project),[a,b,c]=pts;
+   let [dx,dy,dz]=b.map((v,i)=>v-a[i]),[ex,ey,ez]=c.map((v,i)=>v-a[i]);
+   let nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,nz=dx*ey-dy*ex;
+   if(nz<0){nx=-nx;ny=-ny;nz=-nz}
+   let sun=(-.52*nx-.70*ny+.49*nz)/(Math.hypot(nx,ny,nz)||1);
+   let f=Math.max(.35,.66+sun*.51), shine=Math.max(0,sun-.78)*245;
+   const rgb=color.match(/../g).map(v=>Math.min(255,Math.round(parseInt(v,16)*f+shine)));
+   mesh.push({z:pts.reduce((s,p)=>s+p[2],0)/pts.length,pts,col:'rgb('+rgb.join(',')+')'})
+ }
+ // Each cross section is a ridge flanked by two chine points.
+ function loft(rows,roof,side,offset=0){
+   const rings=rows.map(([u,w,b,h])=>[[u,offset,h],[u,offset+w,b],[u,offset,b-.12],[u,offset-w,b]]);
+   for(let j=1;j<rings.length;j++){
+    const a=rings[j-1],b=rings[j];
+    for(let i=0;i<4;i++){const k=(i+1)%4;face(i===0||i===3?roof:side,a[i],a[k],b[k],b[i])}
+   }
+   face(side,...rings[0]);face(side,...rings.at(-1))
+ }
+ const pink='fa60dc',dark='882980';
+ for(let m of [-1,1]){
+   if(grade>1) {
+    let a=[.23,m*.18,.12],b=[-.66,m*.81,.02],c=[-.4,m*.14,.18],d=[-.48,m*.62,.19];
+    face('e83fbb',a,b,d);face(pink,a,c,d);face(dark,b,c,d);
+    loft([[-.65,.08,.08,.17],[-.36,.085,.08,.21],[-.13,.02,.08,.11]],'ff85e6',dark,m*.57)
+   }
+   if(grade===3)loft([[-.47,.12,.08,.19],[.23,.13,.11,.29],[.52,.035,.13,.22]],'f657c1','9d2b8d',m*.51);
+ }
+ loft([[-.58,.235,.01,.09],[-.44,.26,.03,.16]],'ae5bab','491750');
+ loft([[-.54,.44,.02,.19],[-.22,.53,.03,.35],[.23,.34,.04,.34],[.38,.21,.05,.18]],pink,metal?'ac76ab':dark);
+ for(let m of [-1,1]){
+   loft([[-.57,.116,.08,.23],[-.3,.14,.11,.3],[.18,.075,.09,.18]],'ff75d6','aa267b',m*.37);
+   if(metal)face('ded1ea',[-.55,.47*m,.19],[-.29,.51*m,.2],[.18,.44*m,.13],[-.24,.46*m,.26])
+ }
+ loft([[.30,.22,.08,.23],[.48,.19,.08,.24],[.85,.012,.09,.11]],'ffbd73','bd5783');
+ loft([[.42,.218,.087,.27],[.48,.211,.087,.25]],'9d427c','5a1948');
+ loft([[-.22,.179,.314,.38],[.02,.21,.32,.53],[.23,.133,.29,.38]],glass.replace('#',''),'0d5367');
+ loft([[-.46,.115,.25,.28],[-.31,.11,.33,.36]],'ffd18a','da4993');
+ mesh.sort((a,b)=>a.z-b.z);
+ g.save();g.translate(x,y);g.scale(scale,scale);
+ function path(pts){g.beginPath();for(let i=0;i<pts.length;i++)g[i?'lineTo':'moveTo'](pts[i][0],pts[i][1]);g.closePath()}
+ g.lineJoin='round';g.strokeStyle='#180f32';g.lineWidth=Math.min(.18,.055+1.25/size);
+ for(const f of mesh){path(f.pts);g.stroke()}
+ for(let i=0;i<2;i++){
+   let w=i?.073:.158;
+   path([[-.53,w,.04],[-.82-.03*Math.sin(time*20)+i*.065,0,.04],[-.53,-w,.04]].map(project));g.fillStyle=i?'#b2fbed':'#25c4b5';g.fill();
+ }
+ g.lineWidth=Math.min(.055,.52/size);
+ for(const f of mesh){path(f.pts);g.strokeStyle=g.fillStyle=f.col;g.stroke();g.fill()}
+ g.restore()
+}
+
+let roll=0,prevYaw=0,shopCanvas=null,shopStamp=0;
+function bankStep(dt){
+  const delta=ship.a-prevYaw;
+  prevYaw=ship.a;
+  const turn=Math.atan2(Math.sin(delta),Math.cos(delta))/Math.max(.001,dt);
+  const target=Math.max(-.31,Math.min(.31,turn*.10));
+  roll=motionLevel()?roll+(target-roll)*(1-Math.exp(-dt/.12)):0;
+}
 function draw(){
   ctx.clearRect(0,0,VW,VH);
   /* 🔔 반응 층 — 화면 흔들림. **칸 경계를 흐리지 않도록 정수 화소로만** 밀고(규칙집 2.1),
@@ -3274,6 +3420,7 @@ function draw(){
     const zbz = (typeof zoneNow === 'function') ? zoneNow() : 0;
     const zb  = (typeof ZONE_BOARD !== 'undefined') ? ZONE_BOARD[zbz] : null;
     if(zb) drawZoneBoard(ctx, zb, zbz, s, ship.x, ship.y, ship.a);
+    else if(!S.flatShip) paintHull(ctx,ship.x,ship.y,s,ship.a,roll,S.grade,canopyColor(),motionLevel()?jNow:0,!!partTier('frame'));
     else {
     ctx.save(); ctx.translate(ship.x,ship.y); ctx.rotate(ship.a);
     shipPoly(ctx, s, BOARD_TAIL, tier===0 ? SHIP_PAL.f : SHIP_PAL.t);
@@ -3322,6 +3469,99 @@ function draw(){
    ═══════════════════════════════════════════════════════════════ */
 let uiT=0;
 const $=id=>document.getElementById(id);
+// Results only reflect committed game events. The animation never changes balances.
+const reduceEffects=matchMedia('(prefers-reduced-motion: reduce)');
+function motionLevel(){return S.motion ?? (reduceEffects.matches?0:2)}
+const feedbackNotes={
+  upgrade:[440,659],unlock:[392,523,784],gold:[880,1175],chain:[392,494,587],
+  core:[196,392,784],win:[392,494,587,784],fail:[247],back:[523,784],prestige:[330,494,659]
+};
+const playingNotes=new Set();
+let noteTime=-Infinity,feedbackEnd=0,feedbackRank=0,feedbackTimer,firstGold=false,firstCore=false;
+function quiet(){
+  for(const o of playingNotes){try{o.stop()}catch{}}
+  playingNotes.clear();
+}
+function playCue(type,duration){
+  if(!JUICE.sound.on || document.hidden)return;
+  const now=performance.now();
+  if((type==='upgrade' || type==='chain') && now-noteTime<180)return;
+  const ac=jCtx();
+  if(!ac || ac.state!=='running')return;
+  quiet();noteTime=now;
+  const notes=feedbackNotes[type];
+  function tone(hz,offset,volume,life){
+    const at=ac.currentTime+offset,o=ac.createOscillator(),gain=ac.createGain();
+    o.type=hz>700?'sine':'triangle';o.frequency.value=hz;
+    gain.gain.setValueAtTime(.0001,at);
+    gain.gain.exponentialRampToValueAtTime(volume,at+.008);
+    gain.gain.exponentialRampToValueAtTime(.0001,at+life);
+    o.connect(gain);gain.connect(ac.destination);playingNotes.add(o);
+    o.onended=()=>playingNotes.delete(o);o.start(at);o.stop(at+life+.015);
+  }
+  try{
+    const end=Math.max(.16,duration/1000);
+    notes.forEach((hz,i)=>tone(hz,notes.length===1?0:end*i/(notes.length-1),.105,i===notes.length-1?.32:.13));
+    if(type==='win' && motionLevel()===2){
+      [392,494,587].forEach(hz=>tone(hz,end,.039,.35));
+      for(let j=0;j<8;j++)tone(1120-j*53,j*.077,.023,.034);
+    }
+  }catch{quiet()}
+}
+function clearFeedback(){
+  clearTimeout(feedbackTimer);
+  feedbackEnd=0;feedbackRank=0;firstGold=firstCore=false;
+  $('result').hidden=true;$('signal').hidden=true;
+  quiet();
+}
+function finishReels(){
+  for(const digit of $('amount').children)digit.classList.remove('spin');
+  $('result').classList.remove('burst');
+}
+$('result').onclick=finishReels;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){quiet();finishReels()}});
+document.addEventListener('pointerdown',()=>{if(JUICE.sound.on && (!jAC || jAC.state==='suspended'))jCtx()});
+function drawDigits(amt,value,big,ms){
+  amt.replaceChildren();
+  let n=value.replace(/\D/g,'').length;
+  for(const char of value){
+    const el=document.createElement('i');
+    el.textContent=char;
+    if(/\d/.test(char)){
+      if(n<=3 && ms){
+        el.className='spin';
+        if(big)el.dataset.strip=Array.from({length:8},(_,i)=>(Number(char)+10-i)%10).join('\n');
+        el.style.setProperty('--stop',Math.round(ms*[1,.705,.41][n-1])+'ms');
+      }
+      n--;
+    }
+    amt.append(el);
+  }
+}
+function reward(type,title,num,unit,detail=''){
+  const big=type==='win'||type==='fail';
+  const rank=big?5:['unlock','prestige','back'].includes(type)?4:type==='upgrade'?3:type==='gold'?1:2;
+  const now=performance.now();
+  if(!big && now<feedbackEnd && rank<feedbackRank)return;
+  if(!big && (cleared || failed))return;
+  const mode=motionLevel(),ms=mode===0 || type==='fail'?0:mode===1?210:big?780:260;
+  feedbackRank=rank;feedbackEnd=now+(big?1900:type==='gold'?660:1100);
+  clearTimeout(feedbackTimer);
+  const panel=$(big?'result':'signal'),amt=$(big?'amount':'smallAmount');
+  $(big?'signal':'result').hidden=true;
+  panel.hidden=false;
+  panel.dataset.type=type;
+  $(big?'resultTitle':'signalTitle').textContent=title;
+  $(big?'resultDetail':'signalDetail').textContent=detail;
+  $(big?'unit':'smallUnit').textContent=unit;
+  const value=big && num>=1000 && num<1e6 ? Math.floor(num).toLocaleString('en-US') : fmt(num);
+  drawDigits(amt,value,big,ms);
+  panel.classList.toggle('burst',type==='win' && mode===2);
+  $('spoken').textContent=title+' '+value+' '+unit+' '+detail;
+  playCue(type,ms);
+  if(!big)feedbackTimer=setTimeout(()=>{panel.hidden=true},type==='gold'?820:1550);
+}
+
 function toast(t){
   const el=$('toast'); el.onclick=()=>el.classList.remove('on'); el.textContent=t; el.classList.add('on');
   clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'), 3200);
@@ -3453,12 +3693,14 @@ $('wlist').addEventListener('click', e=>{
     S.cr-=c; S.own.push(id); S.lv[id]=1;
     const k=S.slots.indexOf(null);
     if(k>=0 && k<slotCount()) S.slots[k]=id;
-    save(); drawUI(); toast(WBY[id].name+' 획득');
+    save(); drawUI(); reward('unlock',WBY[id].name+' 획득',1,'레벨',S.slots.includes(id)?'장착 완료':'보관 중');
     cardMaybe();          // (a') 보유가 늘어 벤치가 새로 생겼나
   } else if(bb){
     const id=bb.getAttribute('data-b'), c=wCost(id);
     if(S.cr<c){ toast('크레딧이 '+fmt(c-S.cr)+' 모자라다'); return; }
+    const old=wDmg(id)*affOf(id);
     S.cr-=c; S.lv[id]=(S.lv[id]||0)+1; save(); drawUI();
+    reward('upgrade',WBY[id].name+' 강화',S.lv[id],'레벨',fmt(old)+' → '+fmt(wDmg(id)*affOf(id))+'/s');
   }
 });
 
@@ -3511,10 +3753,29 @@ function closeOv(){ $('ov').classList.remove('on'); pickSlot=-1; shopNew={}; }
 $('ovx').onclick=closeOv;
 
 $('ovb').addEventListener('click', e=>{
+  if(e.target.closest('#demo')){
+    const ms=[0,210,780][motionLevel()];
+    drawDigits($('demoDigits'),'840',true,ms);
+    playCue('win',ms);
+    return;
+  }
   if(e.target.closest('#sound')){
     S.sound=JUICE.sound.on=!JUICE.sound.on;
-    if(S.sound) jSnd('buy');
+    if(S.sound) jSnd('buy');else quiet();
     $('sound').textContent='효과음 '+(S.sound?'켜짐':'꺼짐');save();return;
+  }
+  const feel=e.target.closest('[data-motion]');
+  if(feel){
+    S.motion=+feel.dataset.motion;
+    JUICE.ease.on=!!motionLevel();
+    for(const b of document.querySelectorAll('[data-motion]'))b.setAttribute('aria-pressed',b===feel);
+    if(!S.motion){finishReels();$('demoDigits').textContent='840';}
+    save();return;
+  }
+  if(e.target.closest('#hullMode')){
+    S.flatShip=!S.flatShip;
+    $('hullMode').textContent=S.flatShip?'모함 · 픽셀':'모함 · 입체';
+    save();return;
   }
   if(e.target.closest('#check')){ checkUpdate(true);return; }
   if(e.target.closest('#sheetGo')){ closeOv(); return; }
@@ -3636,20 +3897,23 @@ function doPrestige(){
   S.slots=new Array(BAL.slotsMax).fill(null); S.slots[0]='drill';
   S.cleared={}; S.planet=0; S.runBest=0;
   closeOv(); go(0);
-  toast('환생 완료 — ⊕'+gain+' 획득. 영구 강화는 그대로다');
+  reward('prestige','환생 완료',gain,'⊕','영구 강화 유지');
 }
 
 /* 도움말 */
 $('bHelp').onclick=()=>{
   openOv('설정 · 도움말', `
 <div class="card"><h4>CORE BREAKER　v${VERSION}</h4>
-<button class="big" id="sound">효과음 ${JUICE.sound.on?'켜짐':'꺼짐'}</button>
+<div class="pref"><button id="sound">효과음 ${JUICE.sound.on?'켜짐':'꺼짐'}</button><button id="hullMode">모함 · ${S.flatShip?'픽셀':'입체'}</button></div>
+<p>성과 연출</p><div class="pref">${['움직임 줄이기','짧게','풍성하게'].map((name,i)=>'<button data-motion="'+i+'" aria-pressed="'+(motionLevel()===i)+'">'+name+'</button>').join('')}</div>
+<button id="demo"><span>▶ 완수 연출 미리보기</span><span><span id="demoDigits">840</span> CR</span></button>
+<p>예시 금액입니다. 실제 보상은 지급되지 않습니다.</p>
 <button class="big" id="check">업데이트 확인</button>
 <p id="checkInfo">새 버전이 나오면 플레이 중에 알려드립니다.</p></div>
 <div class="card"><h4>너는 안 쏜다</h4><p>배는 혼자 <b>가장 가까운 블록</b>을 캔다. 네가 하는 건 하나 — 어떤 무기를 키우고 어떤 걸 슬롯에 넣을지 고르는 것.</p></div>
 <div class="card"><h4>그래서 지형이 전부다</h4><p>배가 가장 가까운 걸 치기 때문에 <b>행성 모양이 곧 속도</b>다.<br>
 · 고리 → 배가 테두리를 돈다. <b>1.5m 회전</b><br>
-· 흩어진 섬 → 이동에 시간을 쓴다. <b>500mm 3연장</b><br>
+· <b>500mm 3연장</b>은 표적 주변 7×7 안에서 다른 칸을 최대 3개 조준한다. 평소 한 발당 ⅓, 3연장 상성 행성에서는 각 탄이 상성 적용 후 피해를 온전히 준다.<br>
 · 성긴 격자 → 한 줄로 꿰면 쓸린다. <b>500mm 관통</b><br>
 · 빽빽한 덩어리 → <b>500mm 3연쇄</b><br>
 슬롯 위에 추천 무기와 상성 적용 전후 파괴력이 표시된다.</p></div>
@@ -3678,6 +3942,7 @@ $('aNext').onclick=()=>travel(P.idx+1);
    ═══════════════════════════════════════════════════════════════ */
 function go(i,resume){
   if(i<0) i=0;
+  clearFeedback(); $('toast').classList.remove('on'); roll=0; prevYaw=0;
   P = buildPlanet(i);
   S.planet=i;
   zoneSync();             // 구역(W) 은 행성 번호에서 파생된다 — `P` 가 바뀜 바로 다음 줄에서 맞춘다(저장본에는 안 넣는다)
@@ -3703,11 +3968,12 @@ function go(i,resume){
   if(!layer) layout();
   ship.x = ox + P.cols*cell*0.5;
   ship.y = oy - cell*2;
-  ship.vx=0; ship.vy=0;
+  ship.vx=0; ship.vy=0; ship.a=0;
   if(restored && resume.ship){
     const [x,y,vx,vy,a]=resume.ship;
     ship={x:ox+x*cell,y:oy+y*cell,vx,vy,a};
   }
+  prevYaw=ship.a;
   save(); drawUI();
   cardMaybe();            // (b') 이번 행성 상성 무기를 보유했는데 미장착인가
 }
@@ -3724,7 +3990,7 @@ function offline(){
   if(blocks<1) return;
   const got = blocks * BAL.crBase*Math.pow(BAL.crGrow,S.planet)*perkCr();
   S.cr += got;
-  setTimeout(()=>toast('자리를 비운 '+Math.round(sec/60)+'분 동안\n블록 '+fmt(blocks)+'개 → '+fmt(got)+' CR\n(활동 중의 '+Math.round(BAL.offlineRate*100)+'%)'), 700);
+  setTimeout(()=>reward('back','복귀 보상',got,'CR',Math.round(sec/60)+'분 채굴'),700);
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -3784,7 +4050,7 @@ if(!S.slots || S.slots.length<BAL.slotsMax){
 }
 if(!S.slots.slice(0,slotCount()).some(Boolean)) S.slots[0]='drill';
 JUICE.sound.on=!!S.sound;
-JUICE.ease.on=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+JUICE.ease.on=!!motionLevel();
 offline();
 resize();
 go(S.planet||0,S.board);
@@ -3915,11 +4181,19 @@ function ppAlt(){
  *   파츠를 사고 **그 자리에서 전후를 볼 수 없었고** 다음 행성에 들어가야 보였다(TG-08 실측).
  *   **평가할 수 없는 구매는 구매가 아니다** — 등급 발광 측정을 「산 직후 전후」로 고집한 것과 같은 이유다.
  * ⇒ 재질 차이(8칸/90칸)가 읽히는지도 **이 자리에서** 판정된다 — 128px 카드의 아래 모서리보다 여기가 크다. */
+
+function previewShip(c,t){
+  const g=c.getContext('2d'), m=c.width/2;
+  g.clearRect(0,0,c.width,c.height);
+  paintHull(g,m,m,m,-.78+.65*Math.sin(t*.91),motionLevel()?.29*Math.cos(t*.91):0,S.grade,canopyColor(),t,!!partTier('frame'));
+}
 function drawShopShip(){
   const c = $('shopShip'); if(!c || !c.getContext) return;
   const g = c.getContext('2d');
   g.clearRect(0, 0, c.width, c.height);
-  drawShipSprite(g, c.width);
+  shopCanvas=!zoneArt() && !S.flatShip ? c : null;
+  if(shopCanvas) previewShip(c,0);
+  else drawShipSprite(g,c.width);
   drawLineup();
 }
 /* 기체 진열 — 세 등급을 **전부 그려서 둘러보게** 한다 (토니 `3872`: 「여기서 어떤 기체들을 살 수 있는지 둘러볼 수 있음 좋겠어」).
@@ -3938,7 +4212,8 @@ function drawLineup(){
       const cx = el.getContext('2d');
       cx.clearRect(0, 0, el.width, el.height);
       S.grade = gg;
-      drawShipSprite(cx, el.width);
+      if(shopCanvas)previewShip(el,0);
+      else drawShipSprite(cx, el.width);
     }
   } finally { S.grade = keep; }   // 예외가 나도 등급은 반드시 되돌린다
 }
@@ -3946,14 +4221,14 @@ function shopHtml(){
   const g = S.grade||1, cur = gradeDef(g), nx = GRADES[g] || null;
   const ft = partTier('frame');
   let h = '<div class="card" style="text-align:center">'
-        + '<canvas id="shopShip" width="200" height="200" style="display:block;margin:0 auto"></canvas>'
-        + '<p style="margin:6px 0 0">'+cur.n+' · 프레임 '+(ft ? ft+'단(금속)' : '기본(평면)')+' — 사면 여기가 바뀐다</p></div>';
+        + '<canvas id="shopShip" width="400" height="400" style="width:200px;height:200px;display:block;margin:0 auto"></canvas>'
+        + '<p style="margin:6px 0 0">'+cur.n+' · 프레임 '+(ft ? ft+'단(금속)' : '기본')+'</p></div>';
   h += '<div class="card"><p>보유 <b style="color:var(--gold)">'+fmt(S.frag)+' 조각</b> · <b>⊕'+S.pp+'</b>'
         + ' <span style="color:var(--dim)">— 조각은 금·코어에서 떨어지고, ⊕는 환생에서 나온다</span></p></div>';
 
   // ① 기체 진열 — 세 등급을 전부 보여준다(둘러보기). 살 수 있는 건 바로 다음 하나뿐이고 그건 가격표가 말한다.
   h += '<div class="card"><h4>기체</h4>'
-     + '<p style="color:var(--dim)"><b style="color:var(--ink)">등급은 성능을 안 바꿔다</b> — 꾸미는 자리가 늘고 코어가 커진다. '
+     + '<p style="color:var(--dim)"><b style="color:var(--ink)">등급은 외형만 바꾼다</b> — 꾸미는 자리가 늘고 코어가 커진다. '
      + '피해·속도는 같은 ⊕로 사는 퍼크가 올린다.</p>';
   for(let i = 0; i < GRADES.length; i++){
     const gd = GRADES[i], gn = i+1;
